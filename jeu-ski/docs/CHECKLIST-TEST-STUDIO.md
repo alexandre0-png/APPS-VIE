@@ -106,6 +106,7 @@ Les règles du jeu (achats, sauvegarde, saison, courses, bataille, freestyle, re
 
 ## 8. Bataille
 - [ ] Arène de neige (sentier depuis le village) : rejoindre en `ffa` avec 3 clients. Apparition sur les spawns, compte à rebours, protection de 3 s. Impossible de skier dans l'arène (NoGlide).
+- [ ] 4 joueurs en mode équipes, sur téléphone en paysage : « Abandonner » et « Lancer » tous deux touchables, scores des camps et « Ton camp » lisibles, « ● Allié » ou « ▲ Allié » au-dessus du coéquipier seulement. Tirer aux jambes puis à la tête : chaque tir touche. Abandonner : HUD, bouton et repères disparaissent tout de suite. Fin de match : seule la fiche de résultat reste.
 - [ ] Lancer (clic, F, gâchette R2, bouton tactile) : viseur au centre, jauge de charge. La boule est visible chez tous au même endroit. Une touche donne un chiffre de dégâts et une flèche rouge vers le tireur. Élimination en 5 touches, réapparition protégée après 2,5 s.
 - [ ] Barre de vie en alerte sous 30 %, killfeed, score, manche et chrono.
 - [ ] Zone qui rétrécit : avertissement « hors de la zone » et dégâts continus à l'extérieur, aucun dégât pendant la protection.

@@ -41,7 +41,7 @@ H.test("état personnel : vie, munitions, score ; sorti du match = HUD vidé", f
 	H.eq(m.status.score, 2)
 	m:onEvent(status({ hp = 20 }), 11)
 	H.ok(m:healthFraction() < hud.LowHealthFraction)
-	m:onEvent(status({ phase = "ended" }), 12)
+	m:onEvent({ type = "ended", reason = "time" }, 12) -- le SEUL message de simulation que le serveur envoie à la fin
 	H.ok(not m.inMatch)
 	H.eq(m.status, nil)
 	-- valeurs invalides : bornées, jamais d'erreur
@@ -159,11 +159,12 @@ H.test("bannières : départ, manche, fin ; expirent ; la fin vide les projectil
 	H.eq(m.banner.kind, "round_end")
 	H.eq(m.banner.winner, 2)
 	m:onEvent({ type = "throw", id = 1, owner = "a", origin = { X = 0, Y = 0, Z = 0 }, vel = { X = 0, Y = 0, Z = 1 }, at = 50 }, 50)
-	m:onEvent({ type = "ended", reason = "time" }, 60)
-	H.eq(m.banner.kind, "ended")
-	H.eq(#m.order, 0)
-	m:expire(60 + hud.BannerSeconds + 1)
+	m:expire(50 + hud.RoundEndBannerSeconds + 1)
 	H.eq(m.banner, nil)
+	m:onEvent({ type = "round_start", round = 2 }, 58)
+	m:onEvent({ type = "ended", reason = "time" }, 60)
+	H.eq(m.banner, nil, "la fiche de résultat prend le relais")
+	H.eq(#m.order, 0)
 end)
 
 H.test("sons : uniquement des CLÉS de Config/Sounds (jamais d'id), toutes présentes dans le catalogue quand il est intégré", function()
@@ -228,6 +229,20 @@ H.test("direction d'un coup : 0 devant, 90 à droite, ±180 derrière, -90 à ga
 	H.eq(b(0, -1, 5, 5, 5, 5), nil, "même position")
 	H.eq(b(0, 0, 0, 0, 1, 1), nil, "caméra sans direction")
 	H.eq(b(0, -1, 0, 0, 0 / 0, 1), nil, "valeur invalide")
+end)
+
+H.test("journal : révision à chaque changement, même quand le nombre de lignes est plafonné", function()
+	local m = new()
+	for i = 1, hud.KillfeedMax do
+		m:onEvent({ type = "eliminated", killer = "k", victim = "v" .. i }, 1)
+	end
+	local r = m.feedRevision
+	m:onEvent({ type = "eliminated", killer = "k", victim = "dernier" }, 2)
+	H.eq(#m.killfeed, hud.KillfeedMax)
+	H.ok(m.feedRevision ~= r, "nouvelle ligne affichée malgré la liste pleine")
+	r = m.feedRevision
+	m:expire(3)
+	H.eq(m.feedRevision, r, "rien de nouveau : pas de reconstruction")
 end)
 
 H.finish("battle_client")

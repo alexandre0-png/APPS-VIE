@@ -195,11 +195,13 @@ function RaceOverlay.build(ctx, env)
 		end
 		if battle and not state then
 			local text = nil
-			if battle.phase == "queued" then
+			local phase = BattleModel.bannerPhase(battle, serverNow())
+			if phase == "waiting" then
 				text = if battle.waiting then ctx.t("ui.play.waiting.label", battle.waiting) else ctx.t("ui.battle.queued.label")
-			elseif battle.phase == "countdown" then
-				local s = RaceModel.secondsUntil(battle.goAt, serverNow())
-				text = if s and s > 0 then ctx.t("ui.race.countdown.label", { s = s }) else ctx.t("ui.race.go.label")
+			elseif phase == "countdown" then
+				text = ctx.t("ui.race.countdown.label", { s = RaceModel.secondsUntil(battle.goAt, serverNow()) or 0 })
+			elseif phase == "go" then
+				text = ctx.t("ui.race.go.label")
 			end
 			banner.Visible = text ~= nil
 			if text ~= lastText then
@@ -309,7 +311,7 @@ function RaceOverlay.build(ctx, env)
 	-- Reçoit un BattleState brut : file d'attente, décompte, puis fiche de fin de match.
 	function view.setBattleState(raw: any)
 		local b = BattleModel.normalize(raw)
-		if not b then
+		if not b or not BattleModel.concerns(battle, b) then
 			return
 		end
 		if b.phase == "queued" or b.phase == "countdown" then
@@ -317,7 +319,7 @@ function RaceOverlay.build(ctx, env)
 			leave.Visible = true
 			leave:SetAttribute("Mode", "battle")
 		elseif b.phase == "left" then
-			battle = nil -- sortie de la file (délai dépassé) : le motif arrive par Notify
+			battle = nil -- file quittée, match abandonné ou délai dépassé (motif par Notify)
 			leave.Visible = state ~= nil or freestyle ~= nil
 			banner.Visible = false
 			lastText = nil

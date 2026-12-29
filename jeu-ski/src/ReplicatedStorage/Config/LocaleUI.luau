@@ -943,6 +943,24 @@ k("ui.battle.hud.ammo.label", "Boules {n}/{max}", "Snowballs {n}/{max}", "Bolas 
 k("ui.battle.hud.score.label", "Score {n}", "Score {n}", "Puntos {n}", "Punkte {n}", "Pontos {n}", "Punti {n}")
 k("ui.battle.hud.protected.label", "Protégé", "Protected", "Protegido", "Geschützt", "Protegido", "Protetto")
 k("ui.battle.hud.throw.btn", "Lancer", "Throw", "Lanzar", "Werfen", "Lançar", "Lancia")
+-- camps (batailles d'équipe) : le symbole (● ▲) est ajouté par l'interface, la couleur ne suffit jamais seule
+k("ui.battle.hud.team1.label", "Équipe bleue", "Blue team", "Equipo azul", "Team Blau", "Equipa azul", "Squadra blu")
+k("ui.battle.hud.team2.label", "Équipe rouge", "Red team", "Equipo rojo", "Team Rot", "Equipa vermelha", "Squadra rossa")
+k(
+	"ui.battle.hud.teams.hint",
+	"Équipe bleue {blue} – {red} rouge / {limit}",
+	"Blue team {blue} – {red} Red / {limit}",
+	"Equipo azul {blue} – {red} rojo / {limit}",
+	"Team Blau {blue} – {red} Rot / {limit}",
+	"Equipa azul {blue} – {red} vermelha / {limit}",
+	"Squadra blu {blue} – {red} rossa / {limit}"
+)
+k("ui.battle.hud.your_team.label", "Ton camp : {team}", "Your side: {team}", "Tu bando: {team}", "Deine Seite: {team}", "O teu lado: {team}", "Il tuo lato: {team}")
+k("ui.battle.hud.ally.label", "Allié", "Ally", "Aliado", "Verbündeter", "Aliado", "Alleato")
+k("ui.battle.hud.neutral.label", "Neutre", "Neutral", "Neutral", "Neutral", "Neutro", "Neutrale")
+k("ui.battle.zone.fort_ouest.label", "Fort ouest", "West fort", "Fuerte oeste", "Westfort", "Forte oeste", "Forte ovest")
+k("ui.battle.zone.fort_est.label", "Fort est", "East fort", "Fuerte este", "Ostfort", "Forte este", "Forte est")
+k("ui.battle.zone.colline.label", "Colline", "Hill", "Colina", "Hügel", "Colina", "Collina")
 k("ui.battle.hud.fort.label", "Fort {name}", "Fort {name}", "Fuerte {name}", "Fort {name}", "Forte {name}", "Forte {name}")
 k("ui.battle.aborted.label", "Match interrompu", "Match interrupted", "Partida interrumpida", "Match abgebrochen", "Partida interrompida", "Partita interrotta")
 k("ui.battle.rank.label", "Place {n}", "Place {n}", "Puesto {n}", "Platz {n}", "Lugar {n}", "Posto {n}")

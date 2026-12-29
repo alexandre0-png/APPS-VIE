@@ -60,7 +60,7 @@ function B.running(mode, players, opts)
 	local m, pool = B.new(mode, opts)
 	for _, p in players do
 		assert(m:addPlayer(p.key, p.level or 1, 0))
-		m:setPosition(p.key, p.pos or v(0, 1, 0))
+		m:setPosition(p.key, p.pos or v(0, 3, 0))
 	end
 	local ok, goAt = m:start(0)
 	assert(ok, tostring(goAt))
@@ -105,12 +105,16 @@ function B.find(events, kind)
 	return out
 end
 
--- Direction unitaire du tireur vers le centre du torse de la cible (résolution balistique, charge maximale).
-function B.aim(from, to, speed)
+-- Morphologie Roblox (R6 et R15 standard), en studs depuis la HumanoidRootPart : mesures du PERSONNAGE, volontairement séparées des
+-- constantes du volume de touche (viser avec les constantes testées masquait un volume placé 2,7 studs trop haut).
+B.ROOT_HEIGHT = 3 -- hauteur de la HumanoidRootPart au-dessus du sol
+B.BODY = { feet = -2.7, knees = -1.7, hips = -0.9, torso = 0, head = 1.5 }
+
+-- Direction unitaire du tireur vers le corps de la cible (`offset` studs au-dessus de sa HumanoidRootPart, buste par défaut).
+function B.aim(from, to, speed, offset)
 	local sb = B.cfg.Snowball
 	local origin = v(from.X, from.Y + sb.SpawnHeight, from.Z)
-	local center = v(to.X, to.Y + sb.HitCenterHeight, to.Z)
-	local dir = B.Ballistics.solveAim(origin, center, speed or sb.MaxSpeed, sb)
+	local dir = B.Ballistics.solveAim(origin, v(to.X, to.Y + (offset or B.BODY.torso), to.Z), speed or sb.MaxSpeed, sb)
 	assert(dir, "cible hors de portée de visée")
 	return dir
 end

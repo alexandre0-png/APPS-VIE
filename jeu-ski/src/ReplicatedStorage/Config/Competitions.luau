@@ -136,9 +136,12 @@ Competitions.Battle = {
 		AmmoRegenSeconds = 1.6, -- une boule de neige tous les 1,6 s
 		ChargeMin = 0, -- charge acceptée (0..1)
 		ChargeMax = 1,
-		HitRadius = 2.2, -- rayon de la capsule-sphère du joueur
-		HitCenterHeight = 2.4, -- hauteur du centre du torse au-dessus de la position du joueur (pieds)
-		SpawnHeight = 3.2, -- hauteur d'émission au-dessus des pieds
+		-- Volume touché : capsule verticale. Hauteurs mesurées depuis la HumanoidRootPart (la position connue du serveur), qui est à
+		-- 3 studs du sol en R6 comme en R15 : pieds à -3, sommet du crâne vers +2,4.
+		HitRadius = 2.2, -- rayon de la capsule (largeur du joueur)
+		HitCenterHeight = -0.3, -- milieu du corps
+		HitBodyHeight = 5.4, -- des pieds au sommet de la tête
+		SpawnHeight = 3.2, -- hauteur d'émission au-dessus de la HumanoidRootPart (juste au-dessus de la tête)
 	},
 
 	Pool = {
@@ -279,6 +282,12 @@ Competitions.BattleHud = {
 	BannerSeconds = 2.5,
 	RoundEndBannerSeconds = 6, -- fin de manche : titre + score en manches visibles pendant l'entracte
 	LowHealthFraction = 0.3, -- barre de vie en alerte en dessous
+	-- Camps : couleur (RVB, aussi celle des drapeaux de l'arène) ET symbole, pour ne jamais dépendre de la couleur seule.
+	Teams = {
+		[1] = { nameKey = "ui.battle.hud.team1.label", symbol = "●", color = { 74, 168, 255 } },
+		[2] = { nameKey = "ui.battle.hud.team2.label", symbol = "▲", color = { 255, 110, 100 } },
+	},
+	AllyMarkerDistance = 120, -- studs : au-delà, le repère au-dessus d'un coéquipier disparaît (jamais visible à travers le décor)
 	-- Sons : CLÉS de Config/Sounds (jamais d'id ici ; clé absente ou id 0 / non approuvé = silencieux, sans erreur).
 	Sounds = {
 		throw = "boule_lancer",

@@ -38,6 +38,9 @@ function Model.new(cfg: any, hud: any, me: string, ballistics: any)
 		status = nil, -- dernier état personnel du serveur
 		dead = false,
 		inMatch = false,
+		matchId = nil, -- match affiché (BattleState countdown, ou premier état personnel reçu)
+		closedId = nil, -- dernier match fermé : un message en retard ne rouvre pas le HUD
+		feedRevision = 0, -- change à chaque modification du journal (le nombre de lignes ne suffit pas : il est plafonné)
 		lastThrowAt = -math.huge,
 	}, Model)
 end
@@ -48,17 +51,71 @@ local function trim(list: { any }, max: number)
 	end
 end
 
--- Applique un événement serveur. now = horloge serveur (GetServerTimeNow).
-function Model:onEvent(ev: any, now: number)
-	if type(ev) ~= "table" or type(ev.type) ~= "string" then
+-- Fermeture du HUD : match terminé ou quitté. Rien de l'ancien match ne reste affiché.
+function Model:close()
+	self.closedId = self.matchId or self.closedId
+	self.matchId = nil
+	self.inMatch, self.dead = false, false
+	self.status, self.banner = nil, nil
+	self.projectiles, self.order = {}, {}
+	self.killfeed, self.hitMarkers, self.impacts = {}, {}, {}
+	self.damageFlashes, self.damageNumbers = {}, {}
+	self.feedRevision += 1
+end
+
+-- BattleState du serveur : `countdown` attache le HUD au match ; `ended` et `left` le ferment (sauf s'ils visent un autre match).
+function Model:onState(state: any)
+	if type(state) ~= "table" then
 		return
+	end
+	local id = if type(state.matchId) == "string" then state.matchId else nil
+	if state.phase == "countdown" then
+		if id ~= self.matchId then
+			self:close()
+			self.matchId = id
+		end
+	elseif state.phase == "ended" or state.phase == "left" then
+		if id == nil or self.matchId == nil or id == self.matchId then
+			self.matchId = self.matchId or id
+			self:close()
+		end
+	end
+end
+
+-- Événement d'un autre match que celui affiché (ancien match quitté) : ignoré. Un état personnel attache un HUD sans match.
+local function foreign(self, ev: any): boolean
+	if type(ev.matchId) ~= "string" or ev.matchId == self.matchId then
+		return false
+	end
+	if self.matchId == nil and ev.matchId ~= self.closedId then
+		if ev.type == "status" then
+			self.matchId = ev.matchId
+		end
+		return false
+	end
+	return true
+end
+
+-- Applique un événement serveur. now = horloge serveur (GetServerTimeNow). Retour : vrai si l'événement concerne le match affiché
+-- (l'appelant ne joue ni son ni effet sinon).
+function Model:onEvent(ev: any, now: number): boolean
+	if type(ev) ~= "table" or type(ev.type) ~= "string" or foreign(self, ev) then
+		return false
 	end
 	local t = ev.type
 	if t == "status" then
 		self.inMatch = ev.phase == "running" or ev.phase == "countdown" or ev.phase == "intermission"
 		if not self.inMatch then
-			self.status = nil
-			return
+			self:close()
+			return true
+		end
+		local allies = {}
+		if type(ev.allies) == "table" then
+			for _, key in ev.allies do
+				if type(key) == "string" and key ~= self.me then
+					table.insert(allies, key)
+				end
+			end
 		end
 		self.status = {
 			phase = ev.phase,
@@ -72,7 +129,8 @@ function Model:onEvent(ev: any, now: number)
 			score = if isFinite(ev.score) then ev.score else 0,
 			scores = if type(ev.scores) == "table" then ev.scores else {},
 			faction = ev.faction,
-			team = ev.team,
+			team = if isFinite(ev.team) then ev.team else nil,
+			allies = allies, -- coéquipiers connectés (clés de joueur) ; jamais d'adversaire
 			round = if isFinite(ev.round) then ev.round else 1,
 			rounds = if isFinite(ev.rounds) then ev.rounds else 1,
 			roundEndsAt = if isFinite(ev.roundEndsAt) then ev.roundEndsAt else nil,
@@ -84,7 +142,7 @@ function Model:onEvent(ev: any, now: number)
 	elseif t == "throw" then
 		local origin, v0 = vec(ev.origin), vec(ev.vel)
 		if not origin or not v0 or type(ev.owner) ~= "string" or not isFinite(ev.id) then
-			return
+			return false
 		end
 		if not self.projectiles[ev.id] then
 			table.insert(self.order, ev.id)
@@ -128,6 +186,7 @@ function Model:onEvent(ev: any, now: number)
 			counted = ev.counted == true,
 		})
 		trim(self.killfeed, self.hud.KillfeedMax)
+		self.feedRevision += 1
 		if ev.killer == self.me then
 			table.insert(self.hitMarkers, { t = now, kill = true })
 		end
@@ -155,12 +214,40 @@ function Model:onEvent(ev: any, now: number)
 			self.banner = { kind = t, t = now }
 		end
 	elseif t == "ended" then
-		self.banner = { kind = t, t = now, reason = ev.reason }
-		self.projectiles, self.order = {}, {}
+		self:close() -- la fiche de résultat (BattleState ended) prend le relais
 	elseif t == "zone_captured" or t == "zone_lost" or t == "zone_neutral" then
 		table.insert(self.killfeed, { zone = ev.zone, kind = t, faction = ev.faction, t = now })
 		trim(self.killfeed, self.hud.KillfeedMax)
+		self.feedRevision += 1
 	end
+	return true
+end
+
+-- Équipes : { team, scores = { [équipe] = n }, limit } ; nil en mode individuel. Valeurs du serveur seulement.
+function Model:teamView(): any
+	local s = self.status
+	if not s or not s.team then
+		return nil
+	end
+	local scores = {}
+	for team in self.hud.Teams do
+		local n = s.scores[tostring(team)]
+		scores[team] = if isFinite(n) then math.floor(n) else 0
+	end
+	return { team = s.team, scores = scores, limit = s.scoreLimit }
+end
+
+-- Score qui décide du match en mode individuel (éliminations ET secondes de colline tenue), sinon le score personnel.
+function Model:myScore(): number
+	local s = self.status
+	local n = s and s.scores[tostring(s.faction)]
+	return if isFinite(n) then math.floor(n) elseif s then s.score else 0
+end
+
+-- Numéro d'équipe connu pour un camp reçu du serveur (nombre ou texte), sinon nil (camp = joueur en mode individuel).
+function Model:teamOf(faction: any): number?
+	local n = if self.status and self.status.team then tonumber(faction) else nil
+	return if n and self.hud.Teams[n] then n else nil
 end
 
 -- Supprime ce qui a expiré (killfeed, marqueurs, projectiles, bannière) ; appelé à chaque image.
@@ -176,7 +263,11 @@ function Model:expire(now: number)
 			end
 		end
 	end
+	local lines = #self.killfeed
 	purge(self.killfeed, h.KillfeedSeconds)
+	if #self.killfeed ~= lines then
+		self.feedRevision += 1
+	end
 	purge(self.hitMarkers, h.HitMarkerSeconds)
 	purge(self.damageFlashes, math.max(h.DamageFlashSeconds, h.HurtArrowSeconds))
 	purge(self.damageNumbers, h.DamageNumberSeconds)

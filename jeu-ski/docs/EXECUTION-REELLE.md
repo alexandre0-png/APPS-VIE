@@ -143,6 +143,7 @@ scénario. Hors de `check-game.sh` (trop long) : à lancer avant une publication
 | `remontees` | les 6 remontées, licence refusée, annulation, deux passagers, mort et déconnexion en trajet |
 | `course`, `course_abus` | courses à 2 et 4, slalom, faux départ, téléportation, abandon |
 | `bataille`, `bataille_suite` | file, tirs validés, éliminations, départs en pleine manche, deux manches d'affilée |
+| `bataille_hud` | interface de bataille chez le client : file et match quittés par le bouton, bandeau « Partez ! », scores des camps et alliés, tirs des pieds à la tête (R6, R15), bouton tactile, fermeture en fin de match |
 | `freestyle` | sauts, saisies, demi-tour, score serveur, récompense, triche |
 | `boutique`, `saison`, `saison_bascule`, `sauvegarde` | reçus rejoués, pannes DataStore, remboursement, minuit, fin de saison, deux serveurs concurrents |
 | `vie`, `r6`, `ressenti` | emotes, mort, réapparition, retour ; avatars R6 et sans `Root` ; un seul écrivain par articulation |

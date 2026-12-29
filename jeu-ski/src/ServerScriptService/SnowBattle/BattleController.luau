@@ -113,6 +113,20 @@ local function setInMatch(self, key: string, value: boolean)
 	end
 end
 
+-- Événement de simulation pour UN joueur, marqué de son match ; rien si le joueur n'y est plus rattaché (abandon, autre activité).
+local function sendEvent(self, m, key: string, ev)
+	if self.byPlayer[key] == m.id then
+		ev.matchId = m.id
+		self.d.send(key, "BattleEvent", ev)
+	end
+end
+
+local function broadcast(self, m, ev)
+	for _, k in m.core.order do
+		sendEvent(self, m, k, ev)
+	end
+end
+
 local function dropMatch(self, m)
 	for _, k in m.core.order do
 		if self.byPlayer[k] == m.id then
@@ -159,7 +173,16 @@ function Controller:requestLeave(key: string)
 	if not allow(self, key, "leave", self.d.now()) then
 		return false, Controller.Errors.Cooldown
 	end
-	return self:leave(key)
+	local where = self.byPlayer[key]
+	local m = where and self.matches[where]
+	local ok, err = self:leave(key)
+	-- Réponse au demandeur, même s'il n'est plus nulle part : son interface se ferme toujours. (Une file en cours a son propre mode.)
+	self.d.send(key, "BattleState", {
+		phase = "left",
+		matchId = m and m.id or nil,
+		mode = if m then m.mode else where and string.match(where, "^queue:(.+)$") or nil,
+	})
+	return ok, err
 end
 
 local function spawnFor(m, key)
@@ -322,14 +345,17 @@ function Controller:throw(key: string, dir, charge)
 		return false, ev
 	end
 	self.stats.throws += 1
-	for _, k in m.core.order do
-		self.d.send(k, "BattleEvent", ev)
-	end
+	broadcast(self, m, ev)
 	return true
 end
 
 local function finalize(self, m, now: number)
 	local d = self.d
+	-- Un joueur parti du match (abandon) ne reçoit pas sa fin : il est peut-être déjà ailleurs.
+	local attached = {}
+	for _, k in m.core.order do
+		attached[k] = self.byPlayer[k] == m.id
+	end
 	-- Le match est retiré AVANT tout paiement : un tick suivant ne le rejouera pas si reportPlan cède la main.
 	dropMatch(self, m)
 	local M = d.modules
@@ -366,19 +392,21 @@ local function finalize(self, m, now: number)
 				end
 			end
 		end
-		d.send(e.key, "BattleState", {
-			phase = "ended",
-			matchId = m.id,
-			mode = m.mode,
-			rank = e.rank,
-			win = e.win,
-			score = e.score,
-			eliminations = e.eliminations,
-			deaths = e.deaths,
-			aborted = results.aborted,
-			draw = results.draw,
-			reward = rewarded,
-		})
+		if attached[e.key] then
+			d.send(e.key, "BattleState", {
+				phase = "ended",
+				matchId = m.id,
+				mode = m.mode,
+				rank = e.rank,
+				win = e.win,
+				score = e.score,
+				eliminations = e.eliminations,
+				deaths = e.deaths,
+				aborted = results.aborted,
+				draw = results.draw,
+				reward = rewarded,
+			})
+		end
 	end
 end
 
@@ -418,7 +446,7 @@ function Controller:tick(now: number)
 						local spawn = spawnFor(m, k)
 						if spawn then
 							respawn(self, m, k, spawn)
-							self.d.send(k, "BattleEvent", { type = "recovered", player = k })
+							sendEvent(self, m, k, { type = "recovered", player = k })
 						end
 					end
 				end
@@ -427,11 +455,9 @@ function Controller:tick(now: number)
 			if now - (m.lastStatus or -math.huge) >= self.d.cfg.StatusInterval then
 				m.lastStatus = now
 				for _, k in m.core.order do
-					if m.core.players[k].connected then
-						local snap = m.core:snapshot(k, now)
-						if snap then
-							self.d.send(k, "BattleEvent", snap)
-						end
+					local snap = if m.core.players[k].connected then m.core:snapshot(k, now) else nil
+					if snap then
+						sendEvent(self, m, k, snap)
 					end
 				end
 			end
@@ -452,9 +478,7 @@ function Controller:tick(now: number)
 					end
 				end
 				if ev.type ~= "impact" or ev.reason ~= "expired" then
-					for _, k in m.core.order do
-						self.d.send(k, "BattleEvent", ev)
-					end
+					broadcast(self, m, ev)
 				end
 			end
 			if m.core.phase == "ended" then

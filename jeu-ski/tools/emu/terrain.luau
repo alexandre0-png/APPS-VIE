@@ -475,7 +475,7 @@ return function(E)
 			local step = 2
 			local prevT = 0
 			local t = 0
-			while t <= best do
+			while true do
 				local p = origin + dir * t
 				local h = terrainHeight(peer, p.X, p.Z)
 				if h and p.Y <= h then
@@ -503,8 +503,11 @@ return function(E)
 					end
 					break
 				end
+				if t >= best then
+					break
+				end
 				prevT = t
-				t += step
+				t = math.min(best, t + step) -- le bout du rayon est testé aussi : un segment de moins de 2 studs traversait le sol
 			end
 		end
 		if not bestInst then

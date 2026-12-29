@@ -336,6 +336,36 @@ end
 -- Simulation
 ----------------------------------------------------------------------------------------------------
 
+-- Première entrée du segment [a, b] dans une capsule VERTICALE de centre c, de hauteur totale `height` et de rayon r.
+-- (hauteur <= 2r : sphère). Retour : s ∈ [0, 1] ou nil ; 0 si `a` est déjà dedans.
+local function capsuleEntry(geo, a, b, c, height: number, r: number): number?
+	local half = math.max(0, height / 2 - r)
+	local top, bottom = { X = c.X, Y = c.Y + half, Z = c.Z }, { X = c.X, Y = c.Y - half, Z = c.Z }
+	local best = geo.segmentSphereEntry(a, b, bottom, r)
+	local s2 = if half > 0 then geo.segmentSphereEntry(a, b, top, r) else nil
+	if s2 and (not best or s2 < best) then
+		best = s2
+	end
+	-- partie cylindrique : cercle dans le plan XZ, entrée retenue seulement entre les deux centres
+	local dx, dz = b.X - a.X, b.Z - a.Z
+	local fx, fz = a.X - c.X, a.Z - c.Z
+	local cc = fx * fx + fz * fz - r * r
+	if cc <= 0 then
+		return if math.abs(a.Y - c.Y) <= half then 0 else best
+	end
+	local aa = dx * dx + dz * dz
+	local bb = 2 * (fx * dx + fz * dz)
+	local disc = bb * bb - 4 * aa * cc
+	if aa < 1e-12 or disc < 0 then
+		return best
+	end
+	local s = (-bb - math.sqrt(disc)) / (2 * aa)
+	if s >= 0 and s <= 1 and math.abs(a.Y + (b.Y - a.Y) * s - c.Y) <= half and (not best or s < best) then
+		best = s
+	end
+	return best
+end
+
 local function stepProjectile(self, slot, dt: number, now: number, events)
 	local sb = self.cfg.Snowball
 	local owner = self.players[slot.owner]
@@ -354,7 +384,7 @@ local function stepProjectile(self, slot, dt: number, now: number, events)
 				local friendly = self.rules.teams > 0 and t.team == owner.team
 				if not friendly or self.cfg.AllowFriendlyFire then
 					local center = { X = t.pos.X, Y = t.pos.Y + sb.HitCenterHeight, Z = t.pos.Z }
-					local s = self.geo.segmentSphereEntry(a, b, center, sb.HitRadius + sb.Radius)
+					local s = capsuleEntry(self.geo, a, b, center, sb.HitBodyHeight + 2 * sb.Radius, sb.HitRadius + sb.Radius)
 					if s and (not bestS or s < bestS) then
 						bestS, victim = s, t
 					end
@@ -524,6 +554,17 @@ function Battle:snapshot(key: string, now: number)
 	for f, v in self.scores do
 		scores[tostring(f)] = math.floor(v)
 	end
+	-- coéquipiers seulement (repère « allié ») : ni la liste ni la position des adversaires ne sont données
+	local allies = nil
+	if self.rules.teams > 0 then
+		allies = {}
+		for _, k in self.order do
+			local q = self.players[k]
+			if q ~= p and q.connected and q.team == p.team then
+				table.insert(allies, k)
+			end
+		end
+	end
 	local roundEndsAt = if self.roundStart and self.phase == "running" then self.roundStart + self.rules.timeLimit else nil
 	local ring = if self.ring then { X = self.ring.X, Z = self.ring.Z, radius = self:ringRadius(now) } else nil
 	return {
@@ -538,6 +579,7 @@ function Battle:snapshot(key: string, now: number)
 		respawnAt = p.respawnAt,
 		team = p.team,
 		faction = factionOf(self, p),
+		allies = allies,
 		score = math.floor(p.score),
 		scores = scores,
 		round = self.round,

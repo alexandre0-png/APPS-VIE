@@ -68,6 +68,7 @@ local EmoteView = require(script.EmoteView)
 local EmoteController = require(script.Parent:WaitForChild("Emotes"):WaitForChild("EmoteController"))
 local Net = require(script.Net)
 local DescentRecapView = require(script.DescentRecapView)
+local BattleModel = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UI"):WaitForChild("BattleModel"))
 local HintModel = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UI"):WaitForChild("HintModel"))
 local UISounds = require(script.UISounds)
 local TutorialView = require(script.TutorialView)
@@ -752,7 +753,7 @@ local function bindRemotes()
 			local ok, remote = pcall(Remotes.get, Names.BattleState)
 			if ok then
 				(remote :: RemoteEvent).OnClientEvent:Connect(function(state: any)
-					if type(state) == "table" then
+					if type(state) == "table" and BattleModel.concerns(replay.battle, state) then
 						if state.phase == "queued" or state.phase == "countdown" then
 							joinAccepted("battle")
 						end

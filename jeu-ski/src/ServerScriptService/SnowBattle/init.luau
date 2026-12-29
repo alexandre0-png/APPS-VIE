@@ -64,6 +64,17 @@ function Service.init(deps)
 	local rayParams = RaycastParams.new()
 	rayParams.FilterType = Enum.RaycastFilterType.Exclude
 	rayParams.CollisionGroup = "Default"
+	-- Personnages exclus du raycast « décor » : une boule qui atteint une jambe est une touche (volume calculé par BattleCore), jamais
+	-- un éclat sur un mur. Un coéquipier ou un spectateur n'arrête pas non plus les tirs. Liste refaite à chaque changement : pas de fuite.
+	local function refreshRayFilter(leaving: Model?)
+		local characters = {}
+		for _, p in Players:GetPlayers() do
+			if p.Character and p.Character ~= leaving then
+				table.insert(characters, p.Character)
+			end
+		end
+		rayParams.FilterDescendantsInstances = characters
+	end
 
 	controller = BattleController.new({
 		boards = deps.boards,
@@ -143,11 +154,14 @@ function Service.init(deps)
 		-- un personnage réapparu en match (mort puis réapparition) doit retrouver l'attribut InMatch
 		player.CharacterAdded:Connect(function(character)
 			character:SetAttribute(Limits.InMatchAttribute, controller:isInMatch(keyOf(player)))
+			refreshRayFilter()
 		end)
+		player.CharacterRemoving:Connect(refreshRayFilter)
 	end
 	for _, p in Players:GetPlayers() do
 		register(p)
 	end
+	refreshRayFilter()
 	Players.PlayerAdded:Connect(register)
 	Players.PlayerRemoving:Connect(function(player)
 		local key = keyOf(player)

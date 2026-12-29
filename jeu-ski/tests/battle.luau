@@ -10,9 +10,9 @@ local sb = cfg.Snowball
 
 local function trio(extra)
 	local list = {
-		{ key = "a", level = 5, pos = v(0, 1, 0) },
-		{ key = "b", level = 5, pos = v(0, 1, 15) },
-		{ key = "c", level = 5, pos = v(200, 1, 200) },
+		{ key = "a", level = 5, pos = v(0, 3, 0) },
+		{ key = "b", level = 5, pos = v(0, 3, 15) },
+		{ key = "c", level = 5, pos = v(200, 3, 200) },
 	}
 	for _, p in extra or {} do
 		table.insert(list, p)
@@ -98,7 +98,7 @@ H.test("réapparition rapide : délai, vie pleine, protection, protection levée
 	H.eq(b.hp, cfg.MaxHealth)
 	H.ok(m:isProtected(b, t3))
 	-- protégé : un tir de a le traverse sans effet
-	m:setPosition("b", v(0, 1, 15))
+	m:setPosition("b", v(0, 3, 15))
 	local ok = shoot(m, "a", "b", t3)
 	H.ok(ok)
 	local hitEvs = B.run(m, t3, t3 + 0.4)
@@ -180,7 +180,7 @@ end)
 H.test("pas d'effet tunnel : cibles fines touchées même avec de gros pas de mise à jour", function()
 	for _, dt in { 0.016, 0.05, 0.1, 0.25 } do
 		local players = trio()
-		players[2].pos = v(0, 1, 100)
+		players[2].pos = v(0, 3, 100)
 		local m, _, t = B.running("ffa", players)
 		local ok, ev = shoot(m, "a", "b", t, 1)
 		H.ok(ok, tostring(ev))
@@ -191,7 +191,7 @@ end)
 
 H.test("portée : dégâts réduits au loin, expiration au-delà de la portée maximale", function()
 	local players = trio()
-	players[2].pos = v(0, 1, 120)
+	players[2].pos = v(0, 3, 120)
 	local m, _, t = B.running("ffa", players)
 	local ok = shoot(m, "a", "b", t, 1)
 	H.ok(ok)
@@ -218,7 +218,7 @@ end)
 
 H.test("décor : un mur arrête la boule, aucune touche derrière", function()
 	local players = trio()
-	players[2].pos = v(0, 1, 40)
+	players[2].pos = v(0, 3, 40)
 	local m, _, t = B.running("ffa", players, { wallZ = 20 })
 	H.ok(shoot(m, "a", "b", t, 1))
 	local evs = B.run(m, t, t + 1.5, 0.05)
@@ -232,7 +232,7 @@ end)
 H.test("équipes : pas de tir ami, équipes équilibrées, score d'équipe", function()
 	local players = {}
 	for i = 1, 6 do
-		table.insert(players, { key = "p" .. i, level = i * 3, pos = v(i * 100, 1, 0) })
+		table.insert(players, { key = "p" .. i, level = i * 3, pos = v(i * 100, 3, 0) })
 	end
 	local m, _, t = B.running("teams", players)
 	local counts = { 0, 0 }
@@ -256,10 +256,10 @@ H.test("équipes : pas de tir ami, équipes équilibrées, score d'équipe", fun
 			enemy = k
 		end
 	end
-	m:setPosition("p1", v(0, 1, 0))
-	m:setPosition(mate, v(0, 1, 15))
-	m:setPosition(enemy, v(0, 1, 30))
-	local ok = m:throw("p1", B.aim(v(0, 1, 0), v(0, 1, 30)), 1, t)
+	m:setPosition("p1", v(0, 3, 0))
+	m:setPosition(mate, v(0, 3, 15))
+	m:setPosition(enemy, v(0, 3, 30))
+	local ok = m:throw("p1", B.aim(v(0, 3, 0), v(0, 3, 30)), 1, t)
 	H.ok(ok)
 	local evs = B.run(m, t, t + 1, 0.05)
 	local hit = B.find(evs, "hit")[1]
@@ -395,7 +395,7 @@ H.test("inscriptions : lobby, complet, doublon, minimum de joueurs, arrivée tar
 	-- arrivée tardive : équipe la moins fournie, protégée
 	local players = {}
 	for i = 1, 5 do
-		table.insert(players, { key = "p" .. i, level = i, pos = v(i * 100, 1, 0) })
+		table.insert(players, { key = "p" .. i, level = i, pos = v(i * 100, 3, 0) })
 	end
 	local m3, _, t = B.running("teams", players)
 	local counts = { 0, 0 }
@@ -409,11 +409,11 @@ H.test("inscriptions : lobby, complet, doublon, minimum de joueurs, arrivée tar
 end)
 
 H.test("roi de la montagne : contrôle exclusif, zone contestée sans points", function()
-	local arena = { zones = { { id = "hill", pos = v(0, 1, 0), radius = 10, captureSeconds = 0 } } }
+	local arena = { zones = { { id = "hill", pos = v(0, 3, 0), radius = 10, captureSeconds = 0 } } }
 	local players = {
-		{ key = "a", pos = v(0, 1, 0) },
-		{ key = "b", pos = v(300, 1, 0) },
-		{ key = "c", pos = v(-300, 1, 0) },
+		{ key = "a", pos = v(0, 3, 0) },
+		{ key = "b", pos = v(300, 3, 0) },
+		{ key = "c", pos = v(-300, 3, 0) },
 	}
 	local m, _, t = B.running("koth", players, { arena = arena })
 	local s0 = m.scores.a or 0
@@ -422,13 +422,13 @@ H.test("roi de la montagne : contrôle exclusif, zone contestée sans points", f
 	H.ok(math.abs(gained - 10 * cfg.Scoring.ZonePointsPerSecond) < 0.6, "10 s de contrôle : " .. gained)
 	H.eq(m.zones.zones.hill.owner, "a")
 	-- b entre : contestée, plus de points
-	m:setPosition("b", v(2, 1, 2))
+	m:setPosition("b", v(2, 3, 2))
 	local mid = m.scores.a
 	local evs = B.run(m, t + 10, t + 14, 0.25)
 	H.ok(math.abs(m.scores.a - mid) <= 0.3, "pas de points quand contestée")
 	H.ok(B.count(evs, "zone_neutral") >= 1)
 	-- a part : b contrôle
-	m:setPosition("a", v(300, 1, 300))
+	m:setPosition("a", v(300, 3, 300))
 	B.run(m, t + 14, t + 20, 0.25)
 	H.eq(m.zones.zones.hill.owner, "b")
 	H.ok(m.scores.b > 4)
@@ -437,14 +437,14 @@ end)
 H.test("capture de fort : jauge, défense, changement de propriétaire, points d'équipe", function()
 	local arena = {
 		zones = {
-			{ id = "fortA", pos = v(0, 1, 0), radius = 10, captureSeconds = 10, initialOwner = 1 },
-			{ id = "fortB", pos = v(500, 1, 0), radius = 10, captureSeconds = 10, initialOwner = 2 },
-			{ id = "mid", pos = v(250, 1, 0), radius = 10, captureSeconds = 10 },
+			{ id = "fortA", pos = v(0, 3, 0), radius = 10, captureSeconds = 10, initialOwner = 1 },
+			{ id = "fortB", pos = v(500, 3, 0), radius = 10, captureSeconds = 10, initialOwner = 2 },
+			{ id = "mid", pos = v(250, 3, 0), radius = 10, captureSeconds = 10 },
 		},
 	}
 	local players = {}
 	for i = 1, 4 do
-		table.insert(players, { key = "p" .. i, level = i, pos = v(0, 1, 100 * i) })
+		table.insert(players, { key = "p" .. i, level = i, pos = v(0, 3, 100 * i) })
 	end
 	local m, _, t = B.running("fort_capture", players, { arena = arena })
 	-- un joueur de l'équipe 1 va au centre (zone neutre)
@@ -455,7 +455,7 @@ H.test("capture de fort : jauge, défense, changement de propriétaire, points d
 			break
 		end
 	end
-	m:setPosition(runner, v(250, 1, 0))
+	m:setPosition(runner, v(250, 3, 0))
 	local evs = B.run(m, t, t + 12, 0.25)
 	H.eq(m.zones.zones.mid.owner, 1, "capturé après ~10 s")
 	H.eq(B.count(evs, "zone_captured"), 1)
@@ -470,21 +470,21 @@ H.test("capture de fort : jauge, défense, changement de propriétaire, points d
 			break
 		end
 	end
-	m:setPosition(enemy, v(0, 1, 0))
+	m:setPosition(enemy, v(0, 3, 0))
 	B.run(m, t + 22, t + 27, 0.25)
 	H.eq(m.zones.zones.fortA.owner, 1, "jauge à mi-chemin")
 	H.ok(m.zones.zones.fortA.progress > 0.3 and m.zones.zones.fortA.progress < 0.7)
 	-- défenseur revient : la jauge se vide
-	m:setPosition(runner, v(0, 1, 0))
-	m:setPosition(enemy, v(500, 1, 0)) -- l'adversaire s'éloigne du fort 1 (mais défend son fort)
+	m:setPosition(runner, v(0, 3, 0))
+	m:setPosition(enemy, v(500, 3, 0)) -- l'adversaire s'éloigne du fort 1 (mais défend son fort)
 	B.run(m, t + 27, t + 34, 0.25)
 	H.eq(m.zones.zones.fortA.capturer, nil, "défendu")
 	H.eq(m.zones.zones.fortA.owner, 1)
 end)
 
 H.test("zones : joueurs protégés ou morts ne capturent pas", function()
-	local arena = { zones = { { id = "hill", pos = v(0, 1, 0), radius = 10, captureSeconds = 0 } } }
-	local players = { { key = "a", pos = v(0, 1, 0) }, { key = "b", pos = v(300, 1, 0) }, { key = "c", pos = v(-300, 1, 0) } }
+	local arena = { zones = { { id = "hill", pos = v(0, 3, 0), radius = 10, captureSeconds = 0 } } }
+	local players = { { key = "a", pos = v(0, 3, 0) }, { key = "b", pos = v(300, 3, 0) }, { key = "c", pos = v(-300, 3, 0) } }
 	local m, _, t = B.running("koth", players, { arena = arena })
 	m.players.a.protectedUntil = t + 5
 	B.run(m, t, t + 3, 0.25)
@@ -527,7 +527,7 @@ end)
 local function fourTeams()
 	local players = {}
 	for i = 1, 4 do
-		table.insert(players, { key = "p" .. i, level = i, pos = v(i * 300, 1, 0) })
+		table.insert(players, { key = "p" .. i, level = i, pos = v(i * 300, 3, 0) })
 	end
 	return B.running("teams", players)
 end
@@ -617,9 +617,9 @@ end)
 H.test("zone qui rétrécit (mêlée) : rayon constant puis linéaire, dégâts hors cercle, protégés épargnés, élimination sans tueur", function()
 	local arena = { spawns = { v(-50, 1, 0), v(50, 1, 0), v(0, 1, 50), v(0, 1, -50) } } -- rayon sûr initial = 50 + marge
 	local players = {
-		{ key = "a", pos = v(0, 1, 0) },
-		{ key = "b", pos = v(400, 1, 0) }, -- très loin hors du cercle
-		{ key = "c", pos = v(0, 1, 10) },
+		{ key = "a", pos = v(0, 3, 0) },
+		{ key = "b", pos = v(400, 3, 0) }, -- très loin hors du cercle
+		{ key = "c", pos = v(0, 3, 10) },
 	}
 	local m, _, t = B.running("ffa", players, { arena = arena })
 	local rc = cfg.Ring
@@ -679,6 +679,60 @@ H.test("état personnel (snapshot) : valeurs serveur pour le HUD, scores par fac
 	m.players.a.alive = false
 	m.players.a.respawnAt = t + 2
 	H.eq(m:snapshot("a", t).respawnAt, t + 2)
+end)
+
+-- Un tir isolé d'un joueur en `from` vers la cible en z = dist, à `offset` studs de sa HumanoidRootPart, décalé de `side` en X.
+local function single(dist, offset, side, dt)
+	local m, pool, t = B.running("ffa", { { key = "a", pos = v(0, 3, 0) }, { key = "b", pos = v(0, 3, dist) }, { key = "c", pos = v(500, 3, 500) } })
+	H.ok(m:throw("a", B.aim(v(0, 3, 0), v(side or 0, 3, dist), nil, offset), 1, t))
+	local evs = B.run(m, t, t + sb.MaxLifetime + 0.5, dt or 1 / 30)
+	H.eq(pool.active, 0)
+	return B.find(evs, "hit")[1], B.find(evs, "impact")[1]
+end
+
+H.test("volume de touche : pieds, genoux, bassin, buste et tête touchés à toutes les distances ; au-dessus et à côté manqués", function()
+	for _, dist in { 8, 15, 30, 60 } do
+		for part, offset in B.BODY do
+			local hit, impact = single(dist, offset)
+			H.ok(hit, ("%s à %d studs : touche attendue (impact %s)"):format(part, dist, impact and impact.reason or "aucun"))
+			H.eq(hit.damage > 0, true)
+		end
+		H.eq(single(dist, 5), nil, "2,6 studs au-dessus du crâne, " .. dist .. " studs")
+		H.eq(single(dist, 0, 3.6), nil, "à côté (droite), " .. dist .. " studs")
+		H.eq(single(dist, 0, -3.6), nil, "à côté (gauche), " .. dist .. " studs")
+	end
+end)
+
+H.test("volume de touche : corps entier (R6 et R15 : 3 studs sous la racine, 2,4 au-dessus), largeur inchangée, même résultat à gros pas", function()
+	H.ok(math.abs((sb.HitCenterHeight - sb.HitBodyHeight / 2) + B.ROOT_HEIGHT) < 1e-9, "bas du volume = sol")
+	H.ok(sb.HitCenterHeight + sb.HitBodyHeight / 2 >= 2.1 and sb.HitCenterHeight + sb.HitBodyHeight / 2 <= 2.6, "haut du volume = sommet du crâne")
+	H.eq(sb.HitRadius, 2.2, "largeur du joueur inchangée")
+	H.eq(sb.SpawnHeight, 3.2, "origine du tir inchangée")
+	H.ok(single(20, 0, 2.8), "2,8 studs de côté : encore touché (2,2 + rayon de la boule 0,8)")
+	H.eq(single(20, 0, 3.3), nil)
+	for _, dt in { 0.016, 0.1, 0.25 } do
+		H.ok(single(40, B.BODY.feet, 0, dt), "pieds, pas " .. dt)
+		H.ok(single(40, B.BODY.head, 0, dt), "tête, pas " .. dt)
+	end
+end)
+
+H.test("snapshot d'équipe : coéquipiers connectés seulement, aucun adversaire ni position", function()
+	local players = {}
+	for i = 1, 6 do
+		table.insert(players, { key = "p" .. i, level = i, pos = v(i * 100, 3, 0) })
+	end
+	local m, _, t = B.running("teams", players)
+	local me = m.players.p1
+	local s = m:snapshot("p1", t)
+	H.eq(#s.allies, 2)
+	for _, k in s.allies do
+		H.ok(k ~= "p1" and m.players[k].team == me.team, k)
+		H.eq(type(k), "string", "une clé, pas une position")
+	end
+	m:removePlayer(s.allies[1])
+	H.eq(#m:snapshot("p1", t).allies, 1, "coéquipier parti : retiré")
+	local solo = B.running("ffa", { { key = "a" }, { key = "b" }, { key = "c" } })
+	H.eq(solo:snapshot("a", 100).allies, nil, "mode individuel : pas d'alliés")
 end)
 
 H.finish("battle")

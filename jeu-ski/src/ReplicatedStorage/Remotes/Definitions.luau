@@ -35,9 +35,9 @@ local Names = {
 	RaceResult = "RaceResult", -- ({ raceId, rank, time, penalty, status, personalBest, dayBest, weekBest, reward }) résultat final
 	-- BattleState : { phase = "queued"|"countdown"|"left"|"ended", matchId?, mode, ... }
 	--   queued : + waiting = { count, min } (joueurs en file dans ce mode, minimum pour démarrer), renvoyé à chaque changement
-	--   left   : + reason = "not_enough_players" (sortie automatique de la file après QueueTimeoutSeconds)
+	--   left   : réponse à BattleLeave (+ matchId si un match est quitté) ; reason = "not_enough_players" : file expirée
 	BattleState = "BattleState",
-	BattleEvent = "BattleEvent", -- (événement de simulation : throw, hit, impact, eliminated, respawn, zone_*, go, ended)
+	BattleEvent = "BattleEvent", -- (événement de simulation : throw, hit, impact, eliminated, respawn, zone_*, go, status, ended ; toujours + matchId ; envoyé aux seuls joueurs rattachés au match)
 	EventAnnounce = "EventAnnounce", -- ({ type = "announce"|"countdown"|"start"|"end", id, startAt UTC, minutes?, seconds? })
 	-- c2s
 	RaceJoin = "RaceJoin", -- (trackId, mode) demande de participation à une course

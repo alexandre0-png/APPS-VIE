@@ -16,7 +16,10 @@ local Scene = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Sce
 local BUILD_RADIUS, DROP_RADIUS = 450, 650
 local lampTag = Scene.lampTag(Ambiences) -- Config/Ambiences.Night.Tags.lamp (repli « NightLamp »)
 local player = Players.LocalPlayer
-local TEAM_COLORS = { [1] = Color3.fromRGB(74, 168, 255), [2] = Color3.fromRGB(255, 110, 100) }
+local TEAM_COLORS = {} -- mêmes couleurs que le HUD de bataille
+for team, def in Competitions.BattleHud.Teams do
+	TEAM_COLORS[team] = Color3.fromRGB(def.color[1], def.color[2], def.color[3])
+end
 local SNOW, WOOD = Color3.fromRGB(236, 242, 250), Color3.fromRGB(120, 92, 66)
 
 local built: { [string]: Folder } = {}

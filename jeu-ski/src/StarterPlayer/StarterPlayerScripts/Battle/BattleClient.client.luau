@@ -19,6 +19,7 @@ local Remotes = require(ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("
 local Names = Remotes.Names
 local BattleHudModel = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UI"):WaitForChild("BattleHudModel"))
 local SnowBallistics = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("SnowBallistics"))
+local ThrowInput = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UI"):WaitForChild("ThrowInput"))
 local Text = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UI"):WaitForChild("Text"))
 local SoundBank = require(script.Parent:WaitForChild("SoundBank"))
 
@@ -93,9 +94,23 @@ protectedLabel.TextXAlignment = Enum.TextXAlignment.Left
 protectedLabel.TextColor3 = ACCENT
 
 -- Score / manche / chrono (haut centre)
-local scoreLabel = label(gui, UDim2.fromOffset(360, 28), UDim2.new(0.5, 0, 0, 14), Vector2.new(0.5, 0), 22)
-local roundLabel = label(gui, UDim2.fromOffset(360, 20), UDim2.new(0.5, 0, 0, 44), Vector2.new(0.5, 0), 15)
-local zoneLabel = label(gui, UDim2.fromOffset(420, 22), UDim2.new(0.5, 0, 0, 70), Vector2.new(0.5, 0), 16)
+-- Ligne longue (score d'équipe, forts) : réduite pour tenir dans la largeur sur un téléphone en portrait.
+local function fit(l: TextLabel, maxWidth: number): TextLabel
+	local limit = Instance.new("UITextSizeConstraint")
+	limit.MaxTextSize = l.TextSize
+	limit.Parent = l
+	local width = Instance.new("UISizeConstraint")
+	width.MaxSize = Vector2.new(maxWidth, math.huge)
+	width.Parent = l
+	l.TextScaled = true
+	return l
+end
+local scoreLabel = fit(label(gui, UDim2.new(1, -24, 0, 26), UDim2.new(0.5, 0, 0, 14), Vector2.new(0.5, 0), 22), 480)
+local roundLabel = label(gui, UDim2.fromOffset(360, 20), UDim2.new(0.5, 0, 0, 42), Vector2.new(0.5, 0), 15)
+local teamLabel = label(gui, UDim2.fromOffset(360, 20), UDim2.new(0.5, 0, 0, 64), Vector2.new(0.5, 0), 15) -- mon camp
+local zoneLabel = fit(label(gui, UDim2.new(1, -24, 0, 20), UDim2.new(0.5, 0, 0, 86), Vector2.new(0.5, 0), 16), 480)
+
+scoreLabel.Name, roundLabel.Name, teamLabel.Name, zoneLabel.Name = "Score", "Round", "MyTeam", "Zones"
 
 -- Killfeed (haut droite)
 local feed = Instance.new("Frame")
@@ -159,7 +174,8 @@ end
 
 -- Bouton de lancer tactile
 local throwButton = Instance.new("TextButton")
-throwButton.Size, throwButton.Position, throwButton.AnchorPoint = UDim2.fromOffset(96, 96), UDim2.new(1, -28, 1, -150), Vector2.new(1, 1)
+throwButton.Name = "Throw"
+throwButton.Size, throwButton.AnchorPoint = UDim2.fromOffset(96, 96), Vector2.new(1, 1)
 throwButton.BackgroundColor3 = ACCENT
 throwButton.BackgroundTransparency = 0.2
 throwButton.FontFace = FONT
@@ -169,6 +185,23 @@ throwButton.Text = t("ui.battle.hud.throw.btn")
 throwButton.Visible = UserInputService.TouchEnabled
 throwButton.Parent = gui
 Instance.new("UICorner", throwButton).CornerRadius = UDim.new(1, 0)
+-- À gauche du bouton Saut de Roblox (70 px sur téléphone, 120 px au-delà) : plus haut, il recouvrait « Abandonner » sur un téléphone en
+-- paysage. En portrait étroit la barre de vie occupe cette place : le bouton passe au-dessus du saut.
+local function placeThrowButton()
+	local cam = Workspace.CurrentCamera
+	local vp = if cam then cam.ViewportSize else Vector2.new(1280, 720)
+	if math.min(vp.X, vp.Y) > 500 then
+		throwButton.Position = UDim2.new(1, -186, 1, -90)
+	elseif vp.X >= 500 then
+		throwButton.Position = UDim2.new(1, -110, 1, -20)
+	else
+		throwButton.Position = UDim2.new(1, -20, 1, -104)
+	end
+end
+placeThrowButton()
+if Workspace.CurrentCamera then
+	Workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(placeThrowButton)
+end
 
 ----------------------------------------------------------------------------------------------------
 -- Projectiles (pool de Parts), impacts (émetteur de neige)
@@ -219,8 +252,7 @@ end
 ----------------------------------------------------------------------------------------------------
 local remoteThrow = Remotes.get(Names.ThrowSnowball) :: RemoteEvent
 local camera = Workspace.CurrentCamera
-local pressedAt: number? = nil
-local wantThrow = false -- touche tenue alors que le tir n'était pas prêt (recharge) : la charge démarre dès qu'il l'est
+local hold = ThrowInput.new() -- charge en cours, commande tenue, doigt sur le bouton
 local ammoAlertUntil = 0 -- compteur de munitions en rouge après un tir à vide
 
 local function aimDirection(): Vector3?
@@ -287,48 +319,45 @@ local function throwAnimation()
 end
 
 local function beginCharge()
-	if pressedAt or UserInputService:GetFocusedTextBox() or GuiService.MenuIsOpen then
+	if hold.pressedAt or UserInputService:GetFocusedTextBox() or GuiService.MenuIsOpen then
 		return
 	end
-	local ready, why = model:canThrow(serverNow())
-	if not ready then
-		wantThrow = why == "cooldown" or why == "no_ammo"
-		if why == "no_ammo" then
-			ammoAlertUntil = serverNow() + 0.5
-			play("empty")
-		end
+	local now = serverNow()
+	local result = hold:press(now, model:canThrow(now))
+	if result == "empty" then
+		ammoAlertUntil = now + 0.5
+		play("empty")
+	end
+	if result ~= "charge" then
 		return
 	end
-	wantThrow = false
-	pressedAt = serverNow()
 	chargeBack.Visible = true
 	if AnimActor then
 		aimCue = AnimActor.cue("snow_aim", { fadeIn = 0.15 }) -- boucle tant que la charge dure (arrêtée au tir ou à l'annulation)
 	end
 end
 
+local function stopAim()
+	if AnimActor and aimCue then
+		AnimActor.stop(aimCue)
+		aimCue = nil
+	end
+end
+
 local function releaseThrow()
-	local started = pressedAt
-	pressedAt = nil
-	wantThrow = false
+	local started = hold:release()
 	chargeBack.Visible = false
 	if not started then
 		return
 	end
 	local now = serverNow()
 	if not model:canThrow(now) then
-		if AnimActor and aimCue then
-			AnimActor.stop(aimCue)
-			aimCue = nil
-		end
+		stopAim()
 		return
 	end
 	local dir = aimDirection()
 	if not dir then
-		if AnimActor and aimCue then
-			AnimActor.stop(aimCue)
-			aimCue = nil
-		end
+		stopAim()
 		return
 	end
 	model:markThrown(now)
@@ -349,12 +378,12 @@ ContextActionService:BindAction("BattleThrow", function(_, state)
 end, false, Enum.UserInputType.MouseButton1, Enum.KeyCode.ButtonR2, Enum.KeyCode.F)
 
 throwButton.InputBegan:Connect(function(input)
-	if input.UserInputType == Enum.UserInputType.Touch then
+	if hold:touchBegan(input) then
 		beginCharge()
 	end
 end)
-throwButton.InputEnded:Connect(function(input)
-	if input.UserInputType == Enum.UserInputType.Touch then
+UserInputService.InputEnded:Connect(function(input)
+	if hold:touchEnded(input) then
 		releaseThrow()
 	end
 end)
@@ -363,23 +392,102 @@ end)
 -- Événements serveur
 ----------------------------------------------------------------------------------------------------
 local feedLabels = {}
-local function factionName(f: any): string
-	return tostring(f)
-end
 -- Nom affichable d'un UserId (texte) : joueurs présents ; sinon « ? » (pas d'appel réseau dans le killfeed).
 local function nameOf(id: any): string
 	local p = if type(id) == "string" then Players:GetPlayerByUserId(tonumber(id) or -1) else nil
 	return if p then p.DisplayName else "?"
 end
 
+-- Camps : nom traduit + symbole (la couleur ne suffit jamais seule). En mode individuel, un camp est un joueur.
+local function teamColor(team: number): Color3
+	local c = hudCfg.Teams[team].color
+	return Color3.fromRGB(c[1], c[2], c[3])
+end
+local function factionName(f: any): string
+	local team = model:teamOf(f)
+	if team then
+		return hudCfg.Teams[team].symbol .. " " .. t(hudCfg.Teams[team].nameKey)
+	end
+	-- personne, ou fort « d'équipe » dans un mode sans équipes
+	return if type(f) == "string" then nameOf(f) else t("ui.battle.hud.neutral.label")
+end
+local function zoneName(id: any): string
+	local key = "ui.battle.zone." .. tostring(id) .. ".label"
+	return if Locale.Strings[key] then t(key) else t("ui.battle.hud.fort.label", { name = tostring(id) })
+end
+
+-- Repère discret au-dessus des COÉQUIPIERS (liste du serveur, jamais un adversaire) : masqué par le décor, pas de vision à travers les murs.
+local allyMarks: { [string]: BillboardGui } = {}
+local function updateAllies()
+	local s = model.status
+	local wanted = {}
+	local team = if s then model:teamOf(s.team) else nil
+	if s and team then
+		for _, id in s.allies do
+			local ally = Players:GetPlayerByUserId(tonumber(id) or -1)
+			local character = ally and ally.Character
+			local head = character and character:FindFirstChild("Head")
+			if head and head:IsA("BasePart") then
+				wanted[id] = true
+				local mark = allyMarks[id]
+				if not mark then
+					mark = Instance.new("BillboardGui")
+					mark.Name = "BattleAlly"
+					mark.Size = UDim2.fromOffset(110, 20)
+					mark.StudsOffsetWorldSpace = Vector3.new(0, 3.2, 0) -- au-dessus du nom affiché par Roblox
+					mark.AlwaysOnTop = false
+					mark.MaxDistance = hudCfg.AllyMarkerDistance
+					mark.ResetOnSpawn = false
+					label(mark, UDim2.fromScale(1, 1), UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5), 14).Name = "Tag"
+					mark.Parent = gui.Parent
+					allyMarks[id] = mark
+				end
+				mark.Adornee = head
+				local tag = mark:FindFirstChild("Tag") :: TextLabel
+				tag.Text = hudCfg.Teams[team].symbol .. " " .. t("ui.battle.hud.ally.label")
+				tag.TextColor3 = teamColor(team)
+			end
+		end
+	end
+	for id, mark in allyMarks do
+		if not wanted[id] then
+			mark:Destroy()
+			allyMarks[id] = nil
+		end
+	end
+end
+
+-- Match fini ou quitté : HUD fermé tout de suite, charge en cours annulée, repères et boules rendus.
+local countdownToken = 0
+local function closeIfOver()
+	if model.inMatch then
+		return
+	end
+	gui.Enabled = false
+	if hold.pressedAt or hold.wantThrow or hold.finger then
+		hold:cancel()
+		chargeBack.Visible = false
+		stopAim()
+	end
+	updateAllies()
+	for id, ball in inUse do
+		ball.Parent = nil
+		table.insert(pool, ball)
+		inUse[id] = nil
+	end
+end
+
 local function onBattleEvent(ev: any)
 	local now = serverNow()
 	local me = tostring(player.UserId)
-	model:onEvent(ev, now)
-	if type(ev) ~= "table" then
-		return
+	if not model:onEvent(ev, now) then
+		return -- invalide, ou événement d'un match quitté : ni son ni effet
 	end
 	local kind = ev.type
+	if kind == "status" then
+		updateAllies()
+	end
+	closeIfOver()
 	if kind == "throw" and ev.owner == me then
 		play("throw")
 	elseif kind == "impact" and ev.pos and typeof(ev.pos) == "Vector3" then
@@ -416,10 +524,14 @@ local battleEvent = Remotes.get(Names.BattleEvent) :: RemoteEvent
 battleEvent.OnClientEvent:Connect(onBattleEvent)
 local battleState = Remotes.get(Names.BattleState) :: RemoteEvent
 -- Compte à rebours de départ (BattleState countdown { goAt }) : un son par seconde (3-2-1), puis « go » via l'événement serveur.
-local countdownToken = 0
 battleState.OnClientEvent:Connect(function(state: any)
 	if type(state) ~= "table" then
 		return
+	end
+	model:onState(state)
+	closeIfOver()
+	if state.phase == "left" or state.phase == "ended" then
+		countdownToken += 1 -- plus de 3-2-1 après un abandon pendant le décompte
 	end
 	if state.phase == "ended" and state.win == true then
 		play("win")
@@ -458,7 +570,8 @@ local function renderFeed()
 		l.TextColor3 = WHITE
 		l.LayoutOrder = i
 		if e.zone then
-			l.Text = " " .. t("ui.battle.hud.fort.label", { name = e.zone }) .. " → " .. factionName(e.faction) .. " "
+			-- pris (→ camp), perdu (✕ ancien camp) ou redevenu neutre
+			l.Text = " " .. zoneName(e.zone) .. (if e.kind == "zone_lost" then "  ✕  " else "  →  ") .. factionName(e.faction) .. " "
 		else
 			local killer = if e.killer then nameOf(e.killer) else "—"
 			l.Text = " " .. killer .. "  ➜  " .. nameOf(e.victim) .. " "
@@ -468,15 +581,23 @@ local function renderFeed()
 	end
 end
 
-local lastFeedSize = -1
+-- Forts et colline : « Fort ouest ● Équipe bleue  ·  … » (qui tient quoi, dans l'ordre du serveur).
+local function zonesText(zones: any): string
+	local parts = {}
+	for _, z in zones or {} do
+		if type(z) == "table" and z.id ~= nil then
+			table.insert(parts, zoneName(z.id) .. " : " .. factionName(z.owner))
+		end
+	end
+	return table.concat(parts, "  ·  ")
+end
+
+local lastFeedRevision = -1
 RunService.RenderStepped:Connect(function()
 	local now = serverNow()
 	model:expire(now)
 	gui.Enabled = model.inMatch
 	if not model.inMatch then
-		for _, ball in inUse do
-			ball.Parent = nil
-		end
 		return
 	end
 	local s = model.status
@@ -492,7 +613,19 @@ RunService.RenderStepped:Connect(function()
 	protectedLabel.Text = if s.protectedUntil and s.protectedUntil > now then t("ui.battle.hud.protected.label") else ""
 
 	-- score, manche, chrono
-	scoreLabel.Text = t("ui.battle.hud.score.label", { n = s.score })
+	local teams = model:teamView()
+	if teams then
+		scoreLabel.Text = hudCfg.Teams[1].symbol
+			.. " "
+			.. t("ui.battle.hud.teams.hint", { blue = teams.scores[1], red = teams.scores[2], limit = teams.limit or "–" })
+			.. " "
+			.. hudCfg.Teams[2].symbol
+		teamLabel.Text = t("ui.battle.hud.your_team.label", { team = factionName(teams.team) })
+		teamLabel.TextColor3 = if hudCfg.Teams[teams.team] then teamColor(teams.team) else WHITE
+	else
+		scoreLabel.Text = t("ui.battle.hud.score.label", { n = model:myScore() }) .. (if s.scoreLimit then " / " .. s.scoreLimit else "")
+		teamLabel.Text = ""
+	end
 	local timeLeft = if s.roundEndsAt then math.max(0, math.floor(s.roundEndsAt - now)) else nil
 	local roundText = if s.rounds > 1 then t("ui.battle.hud.round.label", { n = s.round, total = s.rounds }) else ""
 	if timeLeft then
@@ -510,8 +643,8 @@ RunService.RenderStepped:Connect(function()
 			outside = d > s.ring.radius
 		end
 	end
-	zoneLabel.Text = if outside then t("ui.battle.hud.ring_out.label") else ""
-	zoneLabel.TextColor3 = DANGER
+	zoneLabel.Text = if outside then t("ui.battle.hud.ring_out.label") else zonesText(s.zones)
+	zoneLabel.TextColor3 = if outside then DANGER else WHITE
 
 	-- élimination
 	deadLabel.Text = if model.dead then t("ui.battle.hud.eliminated.label", { s = math.ceil(model:respawnIn(now)) }) else ""
@@ -588,17 +721,17 @@ RunService.RenderStepped:Connect(function()
 	end
 
 	-- jauge de charge
-	if wantThrow and not pressedAt and model:canThrow(now) then
+	if hold.wantThrow and not hold.pressedAt and model:canThrow(now) then
 		beginCharge()
 	end
 	ammoLabel.TextColor3 = if now < ammoAlertUntil then Color3.fromRGB(255, 96, 84) else ammoColor
-	if pressedAt then
-		chargeFill.Size = UDim2.fromScale(BattleHudModel.charge(now - pressedAt, hudCfg), 1)
+	if hold.pressedAt then
+		chargeFill.Size = UDim2.fromScale(BattleHudModel.charge(now - hold.pressedAt, hudCfg), 1)
 	end
 
 	-- killfeed (reconstruit seulement si la liste change)
-	if #model.killfeed ~= lastFeedSize then
-		lastFeedSize = #model.killfeed
+	if model.feedRevision ~= lastFeedRevision then
+		lastFeedRevision = model.feedRevision
 		renderFeed()
 	end
 

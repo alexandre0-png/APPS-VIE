@@ -46,6 +46,34 @@ function BattleModel.normalize(state: any)
 	}
 end
 
+-- Durée d'affichage de « Partez ! » après le signal (même valeur que le bandeau de course).
+BattleModel.GO_SECONDS = 1.5
+
+-- Bandeau de bataille : "waiting" (en file), "countdown", "go" (signal donné depuis moins de GO_SECONDS) ou nil (rien à afficher).
+function BattleModel.bannerPhase(view: any, now: number): string?
+	if not view then
+		return nil
+	elseif view.phase == "queued" then
+		return "waiting"
+	elseif view.phase == "countdown" and view.goAt then
+		if now < view.goAt then
+			return "countdown"
+		elseif now - view.goAt < BattleModel.GO_SECONDS then
+			return "go"
+		end
+	end
+	return nil
+end
+
+-- L'état reçu concerne-t-il la bataille affichée ? Faux seulement pour la fin ou l'abandon d'un AUTRE match.
+function BattleModel.concerns(current: any, incoming: any): boolean
+	if type(incoming) ~= "table" or (incoming.phase ~= "ended" and incoming.phase ~= "left") then
+		return true
+	end
+	local a, b = type(current) == "table" and current.matchId or nil, incoming.matchId
+	return a == nil or b == nil or a == b
+end
+
 -- Issue affichée à la fin : "win" | "lose" | "draw" | "aborted".
 function BattleModel.outcome(view): string
 	if view.aborted then
