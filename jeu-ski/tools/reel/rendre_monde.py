@@ -41,6 +41,12 @@ def mat(h, kind="", variant=""):
         if kind == "neon": b.inputs["Emission Color"].default_value = (*c, 1); b.inputs["Emission Strength"].default_value = 1.5
         if variant: pbr(m, variant, tuple(c))
     return mats[k]
+def rameaux():
+    """Branches découpées par la transparence de leur texture (SurfaceAppearance Ski_Rameaux) : UV du modèle."""
+    if "rameaux" not in mats:
+        m = mats["rameaux"] = bpy.data.materials.new("rameaux"); m.use_nodes = True; nt = m.node_tree; b = nt.nodes["Principled BSDF"]; b.inputs["Roughness"].default_value = .8
+        n = nt.nodes.new("ShaderNodeTexImage"); n.image = bpy.data.images.load(A + "/textures_pbr/rameaux_albedo.png"); nt.links.new(n.outputs[0], b.inputs["Base Color"]); nt.links.new(n.outputs[1], b.inputs["Alpha"])
+    return mats["rameaux"]
 files = {}
 for d in ("fbx", "fbx_v2", "fbx_v3", "fbx_v4", "fbx_v5"):
     if os.path.isdir(f"{A}/{d}"):
@@ -57,7 +63,7 @@ def model(name):
                 c.objects.link(o); m = re.search(r"__([0-9A-Fa-f]{6})", o.name)
                 verre = re.match(r"Vitre|Glace|Fenetres", o.name)
                 look = ASP["pieces"].get(name + "|" + re.sub(r"\.\d{3}$", "", o.name)); h = "%02x%02x%02x" % tuple(int(x) for x in look["c"]) if look and look["c"] else (m.group(1) if m else "999999")
-                o.data.materials.clear(); o.data.materials.append(mat(h, "verre" if verre else "", look["v"] if look else ""))
+                o.data.materials.clear(); o.data.materials.append(rameaux() if o.name.startswith("Rameaux") else mat(h, "verre" if verre else "", look["v"] if look else ""))
     return cols[name]
 def inst(name, M):
     if name not in files: return

@@ -9,7 +9,7 @@ hors moteur (numpy, Blender) ; ils ne prouvent pas l'aspect en jeu.
 |---|---|---|---|
 | 1 | Matériaux PBR | 23 `MaterialVariant` (albédo, normale, rugosité, métal), modèles, terrain et pièces simples (`Config/Terrain.PartVariants`) | fait |
 | 2 | Normal mapping | carte normale de chaque variante ; rameaux des sapins | fait |
-| 3 | Alpha mapping | rameaux de sapins découpés par la transparence de leur texture (`SurfaceAppearance`) | voir section « Sapins » |
+| 3 | Alpha mapping | rameaux de sapins découpés par la transparence de leur texture (`SurfaceAppearance`) | fait (22 conifères, § 8ter) ; mélèzes et buissons encore en volumes |
 | 4 | Shadow mapping | éclairage Future, ombre portée par une seule pièce par modèle | fait |
 | 5 | Éclairage par image | ciels cubemap par ambiance, reflets d'environnement du moteur (`EnvironmentSpecularScale`) | fait |
 | 6 | Matériaux émissifs | fenêtres, lampadaires, guirlandes allumés la nuit seulement | fait |

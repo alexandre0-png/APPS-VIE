@@ -44,7 +44,9 @@ return {
 				local s = m:GetExtentsSize()
 				local big = math.max(s.X, s.Y, s.Z)
 				worst = math.max(worst, big)
-				if big > 90 or big < 2 or m:GetScale() ~= 1 then
+				-- équipement porté (casque, masque, botte…) : objets d'environ un stud
+				local least = if string.sub(P(m).Name, 1, 6) == "Equip_" then 0.3 else 2
+				if big > 90 or big < least or m:GetScale() ~= 1 then
 					table.insert(bad, P(m).Name)
 				end
 			end
