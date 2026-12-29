@@ -91,7 +91,7 @@ AvatarLook.TrailRate = { common = 6, uncommon = 8, rare = 10, epic = 12, legenda
 AvatarLook.TrailMaxRate = 14
 
 -- Retour : { tints = { torso?, arms?, legs?, hands?, feet?, vehicle? : rgb },
---            parts = { { name, model, attach, shape, size, offset, offsetR6?, rgb } } (model : Config/Equipment ; shape et size : pavé de secours),
+--            parts = { { name, model, attach, shape, size, offset, offsetR6?, rgb } } (held : tenu en main, orienté par Shared/PoleGrip ; model : Config/Equipment ; shape et size : pavé de secours),
 --            trail = { rgb, rate }? }
 -- rig : "R15" (défaut) | "R6" ; en R6 il n'y a pas de pied séparé : les chaussures deviennent deux petites pièces.
 -- Le budget MaxParts s'applique par GROUPES de pièces (une paire n'est jamais coupée en deux), par ordre de priorité.
@@ -150,8 +150,8 @@ function AvatarLook.compute(items, colorsCfg, equipped, colors, discipline: stri
 		local poles = AvatarLook.itemTint(item("poles"))
 		if poles then
 			group(
-				{ name = "BatonG", model = "Equip_Baton", attach = "LeftHand", shape = "Block", size = { 0.15, 3.2, 0.15 }, offset = { 0, -0.5, 0 }, rgb = poles },
-				{ name = "BatonD", model = "Equip_Baton", attach = "RightHand", shape = "Block", size = { 0.15, 3.2, 0.15 }, offset = { 0, -0.5, 0 }, rgb = poles }
+				{ name = "BatonG", model = "Equip_Baton", held = true, attach = "LeftHand", shape = "Block", size = { 0.15, 3.2, 0.15 }, offset = { 0, -0.5, 0 }, rgb = poles },
+				{ name = "BatonD", model = "Equip_Baton", held = true, attach = "RightHand", shape = "Block", size = { 0.15, 3.2, 0.15 }, offset = { 0, -0.5, 0 }, rgb = poles }
 			)
 		end
 	end

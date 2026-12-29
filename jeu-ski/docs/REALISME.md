@@ -195,3 +195,10 @@ exacte du pavé d'origine, qui reste affiché tant que le modèle n'est pas char
   `Reflectance` 0,12 ; carres `Metal` + `Ski_Acier` ; écran du masque `Glass` à 0,45.
 - Mesure sur un vrai serveur : `tools/reel/equipement.py`. Repli et arrivée tardive : campagne `equipement`. Rendus :
   `assets/apercu/equipement/` (Blender, pas des captures du jeu).
+
+Poses avec le matériel (2026-12-29) : planche rendue dans `assets/apercu/equipement/planche_poses.jpg`, contrôle `tests/equipement_pose.luau`.
+
+- **Planche** : la racine est déjà de profil (`bodyYaw`) ; les clips `board_*` et `grab_*` sont donc écrits dans CE repère (pointe = -X, orteils
+  = -Z, pieds à x = ±0,85). Quand l'autre bout mène (switch, goofy), `GlisseAnimLink.leadSide` met le contrôleur en miroir, en fondu.
+- **Bâtons** : `Shared/PoleGrip` oriente chaque bâton d'après le corps, pas l'avant-bras ; `Boutique/PoleGrip.client` écrit le `C0` d'une
+  soudure locale avant chaque image, pour tous les skieurs à moins de 200 studs. Sans ce script : tenue fixe posée par le serveur.

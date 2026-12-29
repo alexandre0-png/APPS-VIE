@@ -24,8 +24,9 @@ function GlisseAnimGraph.decide(mem: any, s: any, discipline: string, dt: number
 	local bank = num(s.bank) * leanSign
 	local lean = math.clamp(bank / math.max(leanMax, 0.01), -1, 1)
 	if board then
-		params.toe = math.clamp(lean, 0, 1)
-		params.heel = math.clamp(-lean, 0, 1)
+		-- regular : lean > 0 = virage à gauche = carre de talons (GlisseAnimator inverse quand l'autre bout mène)
+		params.toe = math.clamp(-lean, 0, 1)
+		params.heel = math.clamp(lean, 0, 1)
 	else
 		params.lean = lean
 	end

@@ -91,7 +91,12 @@ function Pose.update(p: any, cfg: any, s: any, discipline: string, dt: number): 
 
 	if board then
 		-- de profil : jambes écartées, buste tourné vers l'avant de la planche, bras d'équilibre
-		local side = cfg.disciplines.snowboard.stanceSide or 1
+		local lead = cfg.disciplines.snowboard.stanceSide or 1
+		if s.switch then
+			lead = -lead -- l'autre bout mène : buste et regard se retournent, sans à-coup
+		end
+		p.side = smooth(p.side or lead, lead, 8, dt)
+		local side = p.side
 		joints.LeftHip = { hip, 0, 0.28 }
 		joints.RightHip = { hip, 0, -0.28 }
 		joints.LeftKnee = { knee, 0, 0 }

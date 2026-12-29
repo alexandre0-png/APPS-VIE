@@ -735,6 +735,22 @@ function Link.body(mem: any, lc: any, pose: any, hrp: any, s: any, offset: numbe
 	return res
 end
 
+-- Bout de la planche qui mène : 1 = la pointe (-X de la racine, regular), -1 = l'autre bout (goofy ou switch). s.switch est connu du
+-- joueur local ; pour un autre joueur, le sens est lu sur la vitesse le long de la planche (hystérésis : gardé à basse vitesse ou en
+-- dérapage). mem.lead : mémoire du personnage ; s.along : vitesse le long de +X de la racine.
+function Link.leadSide(mem: any, stanceSide: number, s: any): number
+	local side = if stanceSide < 0 then -1 else 1
+	if s.switch ~= nil then
+		mem.lead = if s.switch then -side else side
+	elseif s.along ~= nil then
+		local v = num(s.along)
+		if math.abs(v) > 8 then
+			mem.lead = if v < 0 then 1 else -1
+		end
+	end
+	return mem.lead or side
+end
+
 -- Points bas du ski (pointe, milieu, talon) d'un pied, à partir de repères de FK : pour la vérification hors ligne.
 function Link.skiPoints(frames: any, side: string, mode: any): ({ number }, { number }, { number })
 	local f = frames[if side == "L" then 12 else 15]

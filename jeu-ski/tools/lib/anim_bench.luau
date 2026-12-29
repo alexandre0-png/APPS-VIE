@@ -217,7 +217,7 @@ function AB.run(cfg: any, track: any, discipline: string, pilot: string, seed: n
 			local stateB, paramsB = Graph.decide(B.mem, s, discipline, dt, leanMax, AnimGraphs.leanSign)
 			local lean = math.clamp(link.lean * AnimGraphs.leanSign, -1, 1)
 			if discipline == "snowboard" then
-				paramsB.toe, paramsB.heel = math.clamp(lean, 0, 1), math.clamp(-lean, 0, 1)
+				paramsB.toe, paramsB.heel = math.clamp(-lean, 0, 1), math.clamp(lean, 0, 1)
 			else
 				paramsB.lean = lean
 			end
