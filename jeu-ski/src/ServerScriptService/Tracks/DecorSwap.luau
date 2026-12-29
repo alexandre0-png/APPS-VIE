@@ -64,7 +64,7 @@ function DecorSwap.swap(placeholder: Instance, modelName: string): boolean
 		clone.Name = modelName
 		local place = DecorFit.placement(modelName)
 		-- centre de la base du repère, décalé latéralement et tourné selon le calage du modèle (gares : axe X le long de la ligne)
-		local base = cf * CFrame.new(place.shift, -sizeY / 2, 0) * CFrame.Angles(0, math.rad(place.yaw), 0)
+		local base = cf * CFrame.new(place.shift, -sizeY / 2 - (place.drop or 0), 0) * CFrame.Angles(0, math.rad(place.yaw), 0)
 		if clone:IsA("Model") then
 			clone:PivotTo(base)
 		else
@@ -144,6 +144,16 @@ function DecorSwap.swap(placeholder: Instance, modelName: string): boolean
 		end
 		placeholder:Destroy()
 		return true
+	end
+	-- `SwapFade` : pièces voisines que le modèle remplace à l'œil mais dont la collision et les tags servent encore (toit plat du salon VIP).
+	local fades = placeholder:GetAttribute("SwapFade")
+	if placeholder.Parent and type(fades) == "string" then
+		for name in string.gmatch(fades, "[^,]+") do
+			local sibling = placeholder.Parent:FindFirstChild(name)
+			if sibling and sibling:IsA("BasePart") then
+				sibling.Transparency = 1
+			end
+		end
 	end
 	-- Autres repères : ils disparaissent visuellement mais restent en place (collisions, logique et repli éventuel inchangés).
 	local hidden = placeholder:GetDescendants()

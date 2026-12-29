@@ -173,7 +173,7 @@ local WOOD_OR_STEEL = {
 }
 local GLASS = { fenetres = true, vitre = true, vitres = true, phare = true, eau = true }
 local LOG_MODELS = { "Chalet_", "Mazot_", "Ecole_" } -- constructions en rondins (pièces BoutsRondins)
-local METAL_ROOF_MODELS = { "Gondola_Station", "Ecole_", "Carpet_" }
+local METAL_ROOF_MODELS = { "Gondola_Station", "Ecole_", "Carpet_", "Remisage_", "Gare_" }
 
 local function startsWith(s: string, list: { string }): boolean
 	for _, p in ipairs(list) do

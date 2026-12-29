@@ -113,7 +113,9 @@ end
 -- Salon Station VIP : bâtiment CREUX (sol, murs, grande baie vitrée vers la piste, toit), porte ouverte de 8 studs sur la façade (+Z),
 -- banquettes (Banc), cheminée (tag VipFire, animée localement), lampes NightLamp, tag Interior (neige coupée). L'accès est contrôlé
 -- par le SERVEUR (ServerScriptService/Village/VipLounge) : aucune barrière physique, le chemin n'est jamais bloqué.
-local function buildLounge(model: Model, cf: CFrame, size: Vector3, def: any): Part
+-- `skin` : modèle Blender de l'extérieur, posé par un repère invisible à part. DecorSwap masque un repère et ses descendants : le poser sur
+-- le bâtiment effacerait les murs intérieurs. Seul le toit plat devient invisible (SwapFade) ; il garde sa collision et le tag Interior.
+local function buildLounge(model: Model, cf: CFrame, size: Vector3, def: any, skin: string?): Part
 	local W = VipLoungeKit.WALL
 	local function p(name: string, sz: Vector3, off: CFrame, color: Color3, mat: Enum.Material, collide: boolean): Part
 		local part = box(name, sz, cf * off, color, mat, model, collide)
@@ -144,6 +146,14 @@ local function buildLounge(model: Model, cf: CFrame, size: Vector3, def: any): P
 	p("Lintel", Vector3.new(doorW, size.Y - 11, W), CFrame.new(0, -halfY + 11 + (size.Y - 11) / 2, halfZ - W / 2), wood, Enum.Material.Wood, true)
 	local roof = p("Roof", Vector3.new(size.X + 4, 3, size.Z + 4), CFrame.new(0, halfY + 1.5, 0), rgb(def.roof), Enum.Material.Snow, true)
 	CollectionService:AddTag(roof, "Interior")
+	if skin then
+		local anchor = p("SkinAnchor", Vector3.new(size.X, 1, size.Z), CFrame.new(0, -halfY + 0.5, 0), wood, Enum.Material.Wood, false)
+		anchor.Transparency = 1
+		anchor.CastShadow = false
+		anchor:SetAttribute("ModelName", skin)
+		anchor:SetAttribute("SwapFade", "Roof")
+		CollectionService:AddTag(anchor, "DecorPlaceholder")
+	end
 	-- seuil et panneau « Réservé Station VIP » devant la porte (le chemin reste libre)
 	local door = p("DoorPad", Vector3.new(doorW, 0.4, 6), CFrame.new(0, -halfY + 1.2, halfZ + 3), Color3.fromRGB(86, 60, 42), Enum.Material.WoodPlanks, true)
 	door:SetAttribute("VipDoor", true)
@@ -280,7 +290,7 @@ function VillageBuilder.build(): Folder
 		local cf = CFrame.new(c.x + b.dx, c.y + size.Y / 2, c.z + b.dz) * CFrame.Angles(0, math.rad(b.yaw or 0), 0)
 		local body
 		if b.lounge then
-			body = buildLounge(model, cf, size, def)
+			body = buildLounge(model, cf, size, def, b.skin)
 		else
 			body = box("Body", size, cf, rgb(def.body), Enum.Material.Wood, model, true)
 			local roof = box("Roof", Vector3.new(size.X + 2, 3, size.Z + 2), cf * CFrame.new(0, size.Y / 2 + 1.5, 0), rgb(def.roof), Enum.Material.Snow, model, true)
