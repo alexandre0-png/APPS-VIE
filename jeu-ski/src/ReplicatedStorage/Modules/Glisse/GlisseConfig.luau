@@ -17,6 +17,7 @@ GlisseConfig.world = {
 	snapDistance = 1.2, -- hauteur max au-dessus du sol pour rester « au sol » (suivi des bosses)
 	liftOffSpeed = 6, -- vitesse le long de la normale au-delà de laquelle on décolle (saut, tremplin)
 	liftLookahead = 0.12, -- horizon (s) du test de décollage : trajectoire balistique comparée au sol devant
+	lateJumpTime = 0.2, -- s après un envol naturel (anticipé de liftLookahead) pendant lesquelles un saut chargé peut encore partir
 	liftClearance = 0.35, -- décollage si la trajectoire balistique passe à plus de cette hauteur au-dessus du sol
 	probeUp = 3, -- départ du rayon de sol au-dessus des pieds
 	probeDown = 8, -- portée du rayon de sol sous les pieds

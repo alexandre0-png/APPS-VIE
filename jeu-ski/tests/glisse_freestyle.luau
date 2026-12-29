@@ -135,6 +135,53 @@ local function serverScore(disc, samples)
 	return landed, rejected, summary, plan
 end
 
+-- Saut chargé relâché APRÈS l'envol naturel (celui-ci est anticipé de liftLookahead avant la lèvre) : l'impulsion part encore pendant
+-- lateJumpTime, une seule fois, et le serveur accepte la trajectoire.
+local function lateJump(disc: string, delay: number?, again: boolean?)
+	local ctx = Physics.newContext(Config, V, disc)
+	local g = kicker(V.new(0, baseH(100) + 1, -100))
+	local s = Physics.newState(ctx, g.position, 0)
+	s.grounded, s.normal = true, g.normal
+	local f = Physics.yawVector(V, 0)
+	f = f - g.normal * f:Dot(g.normal)
+	s.vel = f * (90 / f.Magnitude)
+	local left, jumps, top, samples = nil, 0, 0, {}
+	local t = 0
+	for k = 1, 150 do
+		local jump = delay ~= nil and -s.pos.Z > 130 and (left == nil or t - left < delay)
+		if again and left and delay and t - left > delay + 0.03 and t - left < delay + 0.08 then
+			jump = true -- second appui en plein vol
+		end
+		for _, e in Physics.step(ctx, s, { steer = 0, tuck = 0, brake = 0, jump = jump }, kicker, 1 / 60) do
+			if e.type == "takeoff" and not left then
+				left = t
+			elseif e.type == "jump" then
+				jumps += 1
+			elseif e.type == "land" and left then
+				return jumps, top, samples
+			end
+		end
+		t += 1 / 60
+		if left then
+			top = math.max(top, s.pos.Y - kickH(0, s.pos.Z))
+		end
+		if k % 2 == 0 then
+			table.insert(samples, { t = t, x = s.pos.X, y = s.pos.Y, z = s.pos.Z, groundY = kickH(s.pos.X, s.pos.Z), yaw = s.yaw, crashed = s.crashed })
+		end
+	end
+	return jumps, top, samples
+end
+for _, disc in { "ski", "snowboard" } do
+	local _, plain = lateJump(disc, nil)
+	local n, high, samples = lateJump(disc, 0.12)
+	check(disc .. " : saut relâché sur la lèvre (0,12 s après l'envol anticipé) : il part", n == 1 and high > plain + 2, ("%d saut, %.1f contre %.1f studs"):format(n, high, plain))
+	local n2, high2 = lateJump(disc, Config.world.lateJumpTime + 0.1)
+	check(disc .. " : relâché trop tard : aucun saut en plein vol", n2 == 0 and math.abs(high2 - plain) < 0.01, ("%d saut, %.1f contre %.1f studs"):format(n2, high2, plain))
+	check(disc .. " : second appui en vol : pas de double saut", (lateJump(disc, 0.12, true)) == 1)
+	local _, rejected = serverScore(disc, samples)
+	check(disc .. " : saut tardif accepté par le serveur", #rejected == 0, table.concat(rejected, ","))
+end
+
 for _, disc in { "ski", "snowboard" } do
 	-- rideur : tourne jusqu'à 360° puis s'arrête (réception alignée)
 	local function spinFn(_, s)

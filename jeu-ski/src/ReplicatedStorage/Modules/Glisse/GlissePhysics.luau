@@ -385,8 +385,10 @@ local function impactStabilityLoss(ctx: any, disc: any, impact: number, tol: num
 	return clamp((impact - disc.absorbImpact) / span, 0, 1) * ctx.cfg.stability.impactLoss
 end
 
-local function takeoff(s: any, events: { Event })
+-- natural : envol sans saut (crête, lèvre de tremplin) ; un saut déjà chargé peut encore partir (voir airStep).
+local function takeoff(s: any, events: { Event }, natural: boolean?)
 	s.grounded = false
+	s.lateJump = natural == true
 	s.airTime = 0
 	s.airYaw = 0
 	s.airFlip = 0
@@ -555,7 +557,7 @@ local function crashStep(ctx: any, s: any, inp: Input, sample: (Vec) -> GroundSa
 	end
 end
 
-local function airStep(ctx: any, s: any, inp: Input, h: number)
+local function airStep(ctx: any, s: any, inp: Input, h: number, events: { Event })
 	local cfg = ctx.cfg
 	local w = cfg.world
 	local disc = discOf(ctx)
@@ -609,6 +611,14 @@ local function airStep(ctx: any, s: any, inp: Input, h: number)
 	s.edge = approach(s.edge, 0, disc.edgeRate * h)
 	s.skid = approach(s.skid, 0, disc.skidReturnRate * h)
 	s.bank = approach(s.bank, 0, 3 * h)
+	-- Saut relâché juste APRÈS un envol naturel : l'envol est anticipé (liftLookahead, 0,12 s avant la lèvre), le joueur qui relâche
+	-- pile sur la lèvre était déjà « en l'air » et perdait son saut. Une seule fois par envol, jamais après un saut ou un rail.
+	if not inp.jump and s.lateJump and s.jumpCharge > 0 and s.airTime <= ctx.cfg.world.lateJumpTime then
+		local imp = lerp(disc.jumpMin, disc.jumpMax, s.jumpCharge) * (s.jumpSnow or 1)
+		s.vel = s.vel + (s.normal or ctx.up) * imp
+		s.lateJump = false
+		table.insert(events, { type = "jump", impulse = imp })
+	end
 	s.pos = s.pos + s.vel * h
 	s.airTime += h
 	if not inp.jump then
@@ -835,6 +845,7 @@ local function groundStep(ctx: any, s: any, inp: Input, g: GroundSample, n: Vec,
 	if inp.jump then
 		if not s.jumpHeldPrev or s.jumpCharge > 0 then
 			s.jumpCharge = math.min(1, s.jumpCharge + h / disc.jumpChargeTime)
+			s.jumpSnow = snow.jump
 		end
 		s.jumpHeldPrev = true
 	elseif s.jumpHeldPrev then
@@ -885,7 +896,7 @@ local function groundStep(ctx: any, s: any, inp: Input, g: GroundSample, n: Vec,
 			local mid = s.pos + s.vel * (tau * 0.5) + V.new(0, -0.125 * G * tau * tau, 0)
 			local gm, nm, hm = readGround(ctx, sample, mid)
 			if (gm == nil and nm == nil) or (gm ~= nil and hm > w.liftClearance * 0.5) then
-				takeoff(s, events)
+				takeoff(s, events, true)
 			end
 		end
 	end
@@ -913,8 +924,8 @@ local function substep(ctx: any, s: any, inp: Input, sample: (Vec) -> GroundSamp
 		if g and n and height <= w.snapDistance and s.vel:Dot(n) < w.liftOffSpeed then
 			groundStep(ctx, s, inp, g, n, height, sample, h, events)
 		else
-			takeoff(s, events)
-			airStep(ctx, s, inp, h)
+			takeoff(s, events, true)
+			airStep(ctx, s, inp, h, events)
 		end
 	else
 		local justLeft = s.airTime < w.minAirTime and height > -w.minAirPenetration
@@ -928,7 +939,7 @@ local function substep(ctx: any, s: any, inp: Input, sample: (Vec) -> GroundSamp
 				end
 			end
 		else
-			airStep(ctx, s, inp, h)
+			airStep(ctx, s, inp, h, events)
 		end
 	end
 	-- plafond de vitesse

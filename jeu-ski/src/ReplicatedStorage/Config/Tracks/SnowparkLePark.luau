@@ -63,7 +63,7 @@ return {
 			rampLength = 18,
 			tableLength = 14,
 			landingLength = 28,
-			height = 4.0, -- vol de 0,7 s et plus à bonne vitesse : au-dessus de tricks.bigAirTime (0,68 s), le saut droit saisi est noté
+			height = 4.5, -- à 4,0 un saut saisi propre était mesuré entre 0,667 et 0,77 s (pas serveur de 0,033 s) : parfois sous tricks.bigAirTime (0,68 s), donc sans point
 			halfWidth = 10,
 			taper = 6,
 		},

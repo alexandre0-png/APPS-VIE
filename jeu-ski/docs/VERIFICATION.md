@@ -160,6 +160,11 @@ Version 31, code b965167. Exécuté sur de vrais serveurs Roblox (Open Cloud) : 
 **Corrigé grâce à ces campagnes** : neige dans la gare haute de la télécabine ; premier tremplin du Park sous le seuil de notation ; boîte `box2` percutée de face après le troisième tremplin.
 **NON vérifié (Studio requis)** : image, images par seconde, coût des branches transparentes sur mobile, glisse, animations.
 
+### Saut tardif (2026-12-29)
+**Cause établie des KO intermittents `freestyle/libre2` et `r6/figures`** : la physique déclare l'envol naturel 0,12 s avant la lèvre (`world.liftLookahead`). Un saut chargé relâché pile sur la lèvre arrivait donc « en l'air » et était effacé. À 81 studs/s, le skieur restait à 0,3 stud du sol au lieu de décoller. Un vrai joueur rapide avait le même défaut.
+**Correctif** : `world.lateJumpTime` = 0,2 s, une fois par envol naturel, jamais après un saut ou un rail (`GlissePhysics.airStep`). Deuxième tremplin du Park à 4,5 studs (à 4,0, un vol propre était mesuré à 0,667 s, sous le seuil de 0,68 s). Le pilote de l'émulateur regarde plus loin quand il va vite.
+**Tests** : `glisse_freestyle` (saut tardif, trop tardif, pas de double saut, accepté par le serveur, ski et planche) ; `freestyle` et `r6` verts sur 8 essais consécutifs.
+
 ### Changements du moteur Roblox (2026-12-29, publié en version 42)
 Prix régionaux lus côté client et garde serveur adaptée, `TextChatService`, contrôles de marche résolus une fois hors de la physique (`Glisse/PlayerControls`), zone de destination chargée avant chaque téléportation de compétition et d'apparition (`Competitions/Teleport`, au plus 3 s, sans bloquer la manche), verrou souris coupé (Maj = figure), budgets DataStore par les nouveaux types (`DataStoreBudget`), vibration du téléphone (`HapticEffect`). `PlayerScriptsUseInputActionSystem` et `UseFixedSimulation` = Disabled.
 **Choix** : `StreamingIntegrityMode` reste à sa valeur par défaut. À 125 studs/s, les 256 studs garantis représentent 2 s d'avance : un réseau mobile lent suffirait à déclencher une pause en pleine descente, chrono serveur en marche. Le chargement préalable couvre le vrai cas à risque (téléportation).

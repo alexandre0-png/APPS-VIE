@@ -273,7 +273,8 @@ function C.pilotUpdate(ctx, pilot, dt: number)
 	pilot.last = pos
 	pilot.speed = speed
 	pilot.maxSpeed = math.max(pilot.maxSpeed, speed)
-	local targetS = proj.s + pilot.lookahead
+	-- un joueur regarde plus loin quand il va vite : à distance fixe (30 studs = 0,3 s à 90 studs/s), le pilote zigzaguait et ratait les tremplins
+	local targetS = proj.s + math.max(pilot.lookahead, speed * 0.6)
 	local lat = if pilot.lateral then pilot.lateral(targetS, proj.s) else 0
 	local tp = pilot.kit.worldPoint(pilot.prep, targetS, lat)
 	local tx, tz = tp.x - pos.X, tp.z - pos.Z
