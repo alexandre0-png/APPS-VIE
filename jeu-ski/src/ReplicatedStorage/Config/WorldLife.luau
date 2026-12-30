@@ -131,6 +131,14 @@ WorldLife.Pedestrians = {
 	palette = { { 120, 60, 60 }, { 60, 90, 130 }, { 200, 150, 50 }, { 70, 110, 80 }, { 110, 80, 120 }, { 90, 90, 95 } },
 }
 
+-- Patineurs de la patinoire du village (Config/Village.flats, kind = "rink") : mêmes plafonds que les piétons, tous dans le même sens.
+WorldLife.Skaters = {
+	count = 5,
+	speed = { 8, 12 }, -- studs/s ; un dépassement se fait par une ligne plus intérieure ou plus extérieure
+	margin = { 3.5, 9.5 }, -- distance à la bande, de la ligne extérieure à la ligne intérieure
+	ice = 0.7, -- hauteur de la glace au-dessus du plateau
+}
+
 -- Piquets de limite jouable (Pole_Marker) : instanciés LOCALEMENT autour de la caméra, détruits au loin (aucune pièce serveur).
 -- `maxParts` : plafond de pièces de piquets vivantes (modèle = 5 pièces, repli procédural = 1 pièce).
 WorldLife.Poles = {

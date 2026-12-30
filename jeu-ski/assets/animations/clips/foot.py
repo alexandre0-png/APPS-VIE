@@ -57,6 +57,26 @@ gait("foot_run", 0.62, 0.95, 0.85, 0.22, 12, 0.85, "Course à pied (vitesse de r
 gait("foot_walk_skis", 1.0, 0.50, 0.40, 0.10, 4, 0.30, "Marche avec les skis sur l'épaule droite", skis=True)
 gait("foot_run_skis", 0.66, 0.85, 0.75, 0.20, 12, 0.60, "Course avec les skis sur l'épaule droite", skis=True)
 
+# 1bis. Patinage sur glace (patinoire du village) : poussée latérale d'un pied, glisse longue sur l'autre, retour du pied près de la glace.
+# Buste penché, poids au-dessus du pied porteur, bras en balancier opposé. 1,6 s = une poussée de chaque côté ; référence 11 studs/s.
+c = add(Clip("foot_skate", 1.6, loop=True, usage="Patinage sur glace : poussées latérales alternées (vitesse de référence 11 studs/s)", props="none"))
+def skate_key(t, s, sway, dip, turn, out, back, lift, pitch, swing):
+    """s = +1 : le pied gauche pousse (glisse sur le droit) ; s = -1 : l'inverse. Pied qui pousse : écarté de `out`, reculé de `back`,
+    levé de `lift`, pointe vers l'extérieur ; l'autre reste sous le bassin."""
+    y = -3.0
+    push = lambda side: (side * (0.24 + out), y + lift, back, pitch, -side * 20 * min(1.0, out / 0.5), 0.0)
+    glide = lambda side: (side * 0.22, y, -0.14, 0.0, 0.0, 0.0)
+    F = dict(LF=push(-1), RF=glide(1)) if s > 0 else dict(LF=glide(-1), RF=push(1))
+    c.k(t, R=(-12, -5 * turn * s, -9 * sway * s), P=(sway * s, -0.34 + dip, 0.10), W=(-14, 9 * turn * s, 6 * sway * s), N=(17, -4 * turn * s, 0),
+        **F, **hands((-1.22, -0.72, 0.0 + 0.55 * swing * s), (1.22, -0.72, 0.0 - 0.55 * swing * s)))
+for t0, s0 in ((0.0, 1), (0.8, -1)):
+    skate_key(t0, s0, 0.00, 0.00, 0.0, 0.06, 0.02, 0.00, 0, 0.0)
+    skate_key(t0 + 0.24, s0, 0.17, -0.06, 0.8, 0.40, 0.28, 0.00, -5, 0.8)
+    skate_key(t0 + 0.42, s0, 0.24, 0.05, 1.0, 0.66, 0.55, 0.10, -18, 1.0)
+    skate_key(t0 + 0.62, s0, 0.16, 0.06, 0.5, 0.28, 0.42, 0.22, -12, 0.5)
+skate_key(1.6, 1, 0.00, 0.00, 0.0, 0.06, 0.02, 0.00, 0, 0.0)
+c.event(0.24, "skate_l"); c.event(1.04, "skate_r")
+
 # 2. Chaussage : se pencher, poser le pied, clic, se redresser (1,6 s)
 c = add(Clip("don_skis", 1.6, usage="Mettre les skis : penché, clic de fixation, retour debout", props="none"))
 c.k(0.00, **STAND, **fh(), **hands(HANG_L, HANG_R))

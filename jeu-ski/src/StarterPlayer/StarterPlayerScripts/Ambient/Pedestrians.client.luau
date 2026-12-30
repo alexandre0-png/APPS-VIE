@@ -31,6 +31,9 @@ end
 
 local player = Players.LocalPlayer
 local defs = PedestrianKit.plan(Village.streets or {}, cfg)
+for _, sk in ipairs(PedestrianKit.planSkaters(Village.flats or {}, WorldLife.Skaters, #cfg.palette)) do
+	table.insert(defs, sk)
+end
 local center = Village.center
 local folder = Instance.new("Folder")
 folder.Name = "PedestriansLocal"
@@ -41,7 +44,14 @@ type Ped = { def: any, model: Model, parts: { BasePart }, doll: any?, head: { an
 local alive: { [string]: Ped } = {}
 local current: { [string]: boolean } = {}
 
+local function stateOf(def: any, t: number): any
+	return if def.rink then PedestrianKit.skate(def, t) else PedestrianKit.state(def, t)
+end
+
 local function worldPos(def: any, st: any): Vector3
+	if def.rink then
+		return Vector3.new(center.x + st.x, center.y + WorldLife.Skaters.ice, center.z + st.z)
+	end
 	local x, z
 	if def.street.axis == "x" then
 		x, z = center.x + st.u, center.z + def.street.at + st.v
@@ -75,7 +85,7 @@ local function build(def: any, rigged: boolean): Ped
 	model.Name = def.id
 	if rigged then
 		local doll = AnimDoll.new(model, AnimGraphs.foot, { suit = Color3.fromRGB(c[1], c[2], c[3]), legs = Color3.fromRGB(45, 45, 55) })
-		doll.ctl:play("walk")
+		doll.ctl:play(if def.rink then "skate" else "walk")
 		doll.ctl:update(def.phase * 10, doll.pose) -- déphasage
 		model.PrimaryPart = doll.parts[1]
 		-- un passant sur deux revient des pistes : casque et masque des joueurs, qui suivent la tête
@@ -111,24 +121,30 @@ end
 
 local batch = MoveBatch.new() -- toutes les pièces de tous les piétons : un seul BulkMoveTo par image
 local function place(ped: Ped, t: number, vis: number, dt: number, poseEvery: number)
-	local st = PedestrianKit.state(ped.def, t)
+	local st = stateOf(ped.def, t)
 	local pos = worldPos(ped.def, st)
 	local yaw
-	if ped.def.street.axis == "x" then
+	if ped.def.rink then
+		yaw = st.yaw
+	elseif ped.def.street.axis == "x" then
 		yaw = if st.dir > 0 then math.rad(-90) else math.rad(90)
 	else
 		yaw = if st.dir > 0 then math.rad(180) else 0
 	end
 	-- léger balancement quand il marche
 	if ped.doll then
-		ped.doll.ctl:play(if st.walking then "walk" else "idle")
-		ped.doll:update(dt, CFrame.new(pos + Vector3.new(0, 3, 0)) * CFrame.Angles(0, yaw, 0), batch, poseEvery)
+		if not ped.def.rink then
+			ped.doll.ctl:play(if st.walking then "walk" else "idle")
+		end
+		-- patineur : penché vers l'intérieur du virage, autour de ses pieds (sens antihoraire : intérieur à gauche)
+		local root = CFrame.new(pos) * CFrame.Angles(0, yaw, 0) * CFrame.Angles(0, 0, st.lean or 0) * CFrame.new(0, 3, 0)
+		ped.doll:update(dt, root, batch, poseEvery)
 		GearDress.follow(ped.head or {}, ped.doll.cframes[GearDress.HEAD], batch)
 		setVisible(ped, vis)
 		return
 	end
 	local bob = if st.walking then math.abs(math.sin(t * 6 + ped.def.phase * 10)) * 0.15 else 0
-	local base = CFrame.new(pos + Vector3.new(0, bob, 0)) * CFrame.Angles(0, yaw, 0)
+	local base = CFrame.new(pos + Vector3.new(0, bob, 0)) * CFrame.Angles(0, yaw, 0) * CFrame.Angles(0, 0, st.lean or 0)
 	batch:push(ped.parts[3], base * CFrame.new(0, 1, 0))
 	batch:push(ped.parts[1], base * CFrame.new(0, 3.3, 0))
 	batch:push(ped.parts[2], base * CFrame.new(0, 5.15, 0))
@@ -156,7 +172,7 @@ local function step(dt: number)
 		local cands = {}
 		if vis > 0 then
 			for _, def in ipairs(defs) do
-				local pos = worldPos(def, PedestrianKit.state(def, t))
+				local pos = worldPos(def, stateOf(def, t))
 				table.insert(cands, { id = def.id, dist = (pos - cam.CFrame.Position).Magnitude })
 			end
 		end

@@ -49,4 +49,30 @@ H.test("client : local, léger (4 pièces), sans collision ni serveur", function
 	H.ok(c:find("CanCollide = false", 1, true) and not c:find("FireServer", 1, true) and not c:find("RemoteEvent", 1, true), "local")
 	H.ok(c:find("cfg.maxActive", 1, true) and c:find("Lighting.ClockTime", 1, true), "plafond et heure")
 end)
+
+H.test("patineurs : sur la glace, à l'écart de la bande et les uns des autres, trajectoire continue, face à leur route", function()
+	local sk = PedestrianKit.planSkaters(Village.flats, WorldLife.Skaters, #cfg.palette)
+	H.eq(#sk, WorldLife.Skaters.count)
+	local closest = math.huge
+	for k = 0, 6000 do
+		local t = k * 0.05
+		local at = {}
+		for i, d in ipairs(sk) do
+			local a, b = PedestrianKit.skate(d, t), PedestrianKit.skate(d, t + 0.05)
+			local f = d.rink
+			H.ok(math.abs(a.x - f.dx) <= f.size[1] / 2 - 2.5 and math.abs(a.z - f.dz) <= f.size[3] / 2 - 2.5, d.id .. " dans la bande")
+			local vx, vz = b.x - a.x, b.z - a.z
+			local v = math.sqrt(vx * vx + vz * vz)
+			H.ok(math.abs(v / 0.05 - d.speed) < 0.6, ("%s : %.2f studs/s"):format(d.id, v / 0.05))
+			H.ok((-math.sin(a.yaw) * vx - math.cos(a.yaw) * vz) / v > 0.95, d.id .. " regarde sa route")
+			-- penché vers le centre : la gauche du patineur (-X local) pointe vers l'intérieur
+			H.ok(a.lean >= 0 and a.lean < 0.6 and (a.lean < 0.02 or (-math.cos(a.yaw)) * (f.dx - a.x) + math.sin(a.yaw) * (f.dz - a.z) > 0), d.id .. " penché vers l'intérieur")
+			for j = 1, i - 1 do
+				closest = math.min(closest, math.sqrt((at[j].x - a.x) ^ 2 + (at[j].z - a.z) ^ 2))
+			end
+			at[i] = a
+		end
+	end
+	H.ok(closest > 1.4, ("écart minimal %.2f studs"):format(closest))
+end)
 H.finish("pedestrians")

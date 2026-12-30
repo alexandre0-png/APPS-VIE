@@ -69,6 +69,7 @@ AnimGraphs.foot = {
 		idle = { clip = "foot_idle" },
 		walk = { clip = "foot_walk" },
 		run = { clip = "foot_run" },
+		skate = { clip = "foot_skate" }, -- patineurs de la patinoire (Ambient/Pedestrians)
 		walkSkis = { clip = "foot_walk_skis" },
 		runSkis = { clip = "foot_run_skis" },
 		sit = { clip = "lift_sit" },
