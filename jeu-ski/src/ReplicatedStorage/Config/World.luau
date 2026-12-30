@@ -17,6 +17,9 @@ return {
 		{ id = "nursery_base", name = "Base de la nursery", cx = 2590, cz = 3805, halfX = 70, halfZ = 35, y = 132 },
 		{ id = "veillee_top", name = "Départ de la Veillée", cx = 2800, cz = 3605, halfX = 80, halfZ = 30, y = 152 },
 		{ id = "melezes_gare", name = "Gare intermédiaire des Mélèzes", cx = 3703, cz = 1900, halfX = 708, halfZ = 105, y = 480 },
+		-- Lac gelé en contrebas de l'arrivée de « Descente du Lac » : cuvette irrégulière sous une plaque de glace (Tracks/LandmarkBuilder).
+		-- rx, rz : demi-axes ; depth : profondeur de la cuvette ; ice : niveau de la glace sous la neige du plateau.
+		{ id = "lac_gele", name = "Lac gelé", cx = 3974, cz = 2078, halfX = 100, halfZ = 62, y = 480, lake = { rx = 79, rz = 46, depth = 5, ice = 1.1 } },
 		{ id = "melezes_sommet", name = "Sommet des Mélèzes", cx = 3895, cz = 780, halfX = 765, halfZ = 50, y = 700 },
 		{ id = "park_sommet", name = "Départ du Park", cx = 2860, cz = 1400, halfX = 150, halfZ = 45, y = 580 },
 		{ id = "park_base", name = "Base du Park", cx = 2880, cz = 1990, halfX = 110, halfZ = 50, y = 480 },

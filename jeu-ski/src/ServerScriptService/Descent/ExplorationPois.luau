@@ -18,6 +18,7 @@ Exploration.List = {
 	{ id = "refuge_sommet", nameKey = "poi.refuge_sommet.name", pos = { X = 3200, Y = 703.0, Z = 790 }, radius = 24, value = 0.55, sector = "melezes" },
 	{ id = "belvedere_panorama", nameKey = "poi.belvedere_panorama.name", pos = { X = 3240, Y = 572.5, Z = 1381 }, radius = 24, value = 0.60, sector = "melezes" },
 	{ id = "combe_secrete", nameKey = "poi.combe_secrete.name", pos = { X = 4113, Y = 548.2, Z = 1403 }, radius = 24, value = 0.90, sector = "face_est" },
+	{ id = "lac_gele", nameKey = "poi.lac_gele.name", pos = { X = 3974, Y = 483.0, Z = 2024 }, radius = 24, value = 0.50, sector = "melezes" },
 	{ id = "vallee_belvedere", nameKey = "poi.vallee_belvedere.name", pos = { X = 3250, Y = 281.2, Z = 2782 }, radius = 24, value = 0.60, sector = "melezes" },
 } :: { { id: string, nameKey: string, pos: { X: number, Y: number, Z: number }, radius: number?, value: number, sector: string? } }
 

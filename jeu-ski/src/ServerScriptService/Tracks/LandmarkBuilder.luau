@@ -11,6 +11,10 @@ local TrackKit = require(Shared:WaitForChild("TrackKit")) :: any
 local Tracks = require(Config:WaitForChild("Tracks")) :: any
 local WorldLife = require(Config:WaitForChild("WorldLife")) :: any
 
+local World = require(Config:WaitForChild("World")) :: any
+local WorldField = require(Shared:WaitForChild("WorldField")) :: any
+local RockBuilder = require(script.Parent:WaitForChild("RockBuilder")) :: any
+
 local LandmarkBuilder = {}
 
 local function part(name: string, size: Vector3, cf: CFrame, color: Color3, material: Enum.Material, parent: Instance, collide: boolean): Part
@@ -64,6 +68,40 @@ local function refuge(def: any, parent: Instance)
 	model.Parent = parent
 end
 
+-- Lac gelé : une plaque de glace sous le niveau de la neige ; la cuvette (WorldField.lakeAt) la découvre, la rive naît de leur intersection.
+-- Rochers et bancs de rive : Config/WorldLife.Lake.
+local function lake(plain: any, field: any, parent: Instance)
+	local l = plain.lake
+	local group = Instance.new("Folder")
+	group.Name = plain.id
+	local ice = part(
+		"Glace",
+		Vector3.new(math.min(l.rx * 2.4, plain.halfX * 2 - 6), 1, math.min(l.rz * 2.5, plain.halfZ * 2 - 6)),
+		CFrame.new(plain.cx, plain.y - l.ice - 0.5, plain.cz),
+		Color3.fromRGB(176, 208, 228),
+		Enum.Material.Ice,
+		group,
+		true
+	)
+	ice.Reflectance = 0.22 -- reflet du ciel, comme la patinoire
+	ice.CastShadow = false
+	local function heightAt(x: number, z: number): number
+		return WorldField.heightAt(field, x, z) or plain.y
+	end
+	for i, r in ipairs(WorldLife.Lake.rocks) do
+		RockBuilder.place(group, "Rock_" .. i, r.model, plain.cx + r.dx, plain.cz + r.dz, r.yaw, heightAt)
+	end
+	local bench = WorldLife.Props.bench
+	for i, b in ipairs(WorldLife.Lake.benches) do
+		local sz = Vector3.new(bench.size[1], bench.size[2], bench.size[3])
+		local x, z = plain.cx + b.dx, plain.cz + b.dz
+		local seat = part("Bench_" .. i, sz, CFrame.new(x, heightAt(x, z) - 0.15 + sz.Y / 2, z) * CFrame.Angles(0, math.rad(b.yaw), 0), Color3.fromRGB(110, 84, 60), Enum.Material.Wood, group, false)
+		seat:SetAttribute("ModelName", bench.model)
+		CollectionService:AddTag(seat, "DecorPlaceholder")
+	end
+	group.Parent = parent
+end
+
 function LandmarkBuilder.build(): Folder
 	local old = Workspace:FindFirstChild("Landmarks")
 	if old then
@@ -73,6 +111,13 @@ function LandmarkBuilder.build(): Folder
 	root.Name = "Landmarks"
 	for _, def in ipairs(WorldLife.Landmarks) do
 		refuge(def, root)
+	end
+	local field: any = nil
+	for _, plain in ipairs(World.plains) do
+		if plain.lake then
+			field = field or (require(script.Parent:WaitForChild("MountainBuilder")) :: any).entries(false)
+			lake(plain, field, root)
+		end
 	end
 	-- Jardin des neiges : bonshommes de neige au bord de la piste d'initiation
 	local g = WorldLife.Garden

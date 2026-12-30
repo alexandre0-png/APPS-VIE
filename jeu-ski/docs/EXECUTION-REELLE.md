@@ -33,6 +33,7 @@ REEL_VERSION=<n°> python3 tools/roblox_reel.py tools/reel/monde.luau 290
 | `pieds` | écart entre le bas du mobilier et ce qui le porte | 0,5 stud de vide sous les lampadaires, bonshommes de neige et râteliers posés sur la neige ; corrigé, plus aucun objet au-dessus du sol |
 | `bosses` | champs de bosses du Mur des Bosses : creux au sommet réels | 2,1 et 2,4 studs pour 2,8 demandés ; le moteur garde 55 % de l'amplitude (longueur d'onde 26 × 16 studs), corrélation 0,93-0,95. `TrackKit.MOGUL.engine` porte ce facteur pour la simulation |
 | `rochers` | rochers des deux zones `rocks` du freeride (`Shared/RockPlan`) | 13 rochers, modèle posé et solide, base sous la neige sur tout le tour. Avant : panneaux et filets sans aucun rocher, filets posés en travers de la pente |
+| `lac` | lac gelé d'altitude (`World.plains`, champ `lake`) : ce qui est visible d'en haut | glace d'un seul tenant, rive irrégulière, aucun bord de plaque visible ; accessible à pied sans saut |
 | `modules` | chargement des modules partagés et serveur | 334 sur 334 sans erreur |
 | `rig`, `rig2`, `rig3` | squelette des avatars actuels | R15 : `AnimationConstraint` ; R6 : `Motor6D` |
 

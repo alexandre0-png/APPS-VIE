@@ -166,6 +166,7 @@ k("poi.sommet_melezes.name", "Sommet des Mélèzes", "Larch Peak", "Cumbre de lo
 k("poi.refuge_sommet.name", "Refuge du Sommet", "Summit Hut", "Refugio de la Cumbre", "Gipfelhütte", "Refúgio do Cume", "Rifugio della Vetta")
 k("poi.belvedere_panorama.name", "Belvédère du Panorama", "Panorama Viewpoint", "Mirador del Panorama", "Panoramablick", "Miradouro do Panorama", "Belvedere del Panorama")
 k("poi.combe_secrete.name", "Combe Secrète", "Secret Hollow", "Hondonada Secreta", "Geheime Mulde", "Vale Secreto", "Conca Segreta")
+k("poi.lac_gele.name", "Lac gelé", "Frozen Lake", "Lago helado", "Gefrorener See", "Lago congelado", "Lago ghiacciato")
 k("poi.vallee_belvedere.name", "Belvédère de la Vallée", "Valley Overlook", "Mirador del Valle", "Talblick", "Miradouro do Vale", "Belvedere della Valle")
 
 -- Arènes de bataille de neige

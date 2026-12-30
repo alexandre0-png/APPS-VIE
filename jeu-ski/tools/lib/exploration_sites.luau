@@ -12,5 +12,6 @@ return {
 	{ id = "refuge_sommet", kind = "area", x = 3200, z = 790, value = 0.55, sector = "melezes" },
 	{ id = "belvedere_panorama", kind = "track", track = "rouge_panorama", s = 640, lateral = -37, value = 0.6, sector = "melezes" },
 	{ id = "combe_secrete", kind = "track", track = "freeride_combe", s = 700, lateral = 52, value = 0.9, sector = "face_est" },
+	{ id = "lac_gele", kind = "area", x = 3974, z = 2024, value = 0.5, sector = "melezes" },
 	{ id = "vallee_belvedere", kind = "track", track = "bleue_vallee", s = 1000, lateral = -31, value = 0.6, sector = "melezes" },
 }

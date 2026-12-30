@@ -170,6 +170,19 @@ WorldLife.Landmarks = {
 	{ id = "refuge_sommet", name = "Refuge du Sommet", model = "Refuge_Sommet", x = 3165, z = 790, y = 700, size = { 54.5, 32, 46.5 }, yaw = 90, windows = 6, lamp = true },
 }
 
+-- Rive du lac gelé (Config/World.plains, champ `lake`) : décalages depuis le centre du lac.
+WorldLife.Lake = {
+	rocks = {
+		{ model = "Rocher_A", dx = 78, dz = 22, yaw = 30 },
+		{ model = "Rocher_C", dx = 88, dz = 8, yaw = 140 },
+		{ model = "Rocher_C", dx = -80, dz = -8, yaw = 75 },
+		{ model = "Rocher_A", dx = -62, dz = 41, yaw = 200 },
+		{ model = "Rocher_C", dx = -46, dz = 47, yaw = 310 },
+		{ model = "Rocher_C", dx = 30, dz = 50, yaw = 12 },
+	},
+	benches = { { dx = -14, dz = -55, yaw = 0 }, { dx = 10, dz = -55, yaw = 0 } }, -- côté arrivée de la piste, face au lac
+}
+
 -- « Jardin des neiges » (zone débutants, nursery) : bonshommes de neige au bord de la piste Le Petit Pas (s, latéral hors ruban).
 WorldLife.Garden = {
 	track = "verte_petitpas",

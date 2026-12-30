@@ -155,9 +155,22 @@ function WorldField.plainEntry(plain: any): Entry
 			local dx = math.max(math.abs(x - plain.cx) - plain.halfX, 0)
 			local dz = math.max(math.abs(z - plain.cz) - plain.halfZ, 0)
 			local over = math.sqrt(dx * dx + dz * dz)
-			return plain.y + 22 * smooth(over / 40) + math.min(over, 120) * 0.2, "Snow", over
+			local h = plain.y + 22 * smooth(over / 40) + math.min(over, 120) * 0.2
+			if plain.lake and over == 0 then
+				h -= plain.lake.depth * WorldField.lakeAt(plain, x, z)
+			end
+			return h, "Snow", over
 		end,
 	}
+end
+
+-- Cuvette d'un lac : 0 sur la rive, 1 au large. La rive ondule (bruit large) : la plaque de glace, plate et rectangulaire, s'arrête là où la
+-- neige repasse au-dessus d'elle.
+function WorldField.lakeAt(plain: any, x: number, z: number): number
+	local l = plain.lake
+	local ex, ez = (x - plain.cx) / l.rx, (z - plain.cz) / l.rz
+	local r = math.sqrt(ex * ex + ez * ez) + (vnoise(x / 34, z / 34, 4021) - 0.5) * 0.34
+	return smooth((1.08 - r) / 0.24)
 end
 
 -- Couloir d'une remontée : sol à `clearance` sous la ligne (droite bas → haut), demi-largeur jouable `halfWidth`.
