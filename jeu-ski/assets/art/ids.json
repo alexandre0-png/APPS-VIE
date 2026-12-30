@@ -44,11 +44,6 @@
   "mod": "Approved",
   "err": null
  },
- "banner_season": {
-  "id": "131403088470708",
-  "mod": "Approved",
-  "err": null
- },
  "banner_shop": {
   "id": "123498984351197",
   "mod": "Approved",
@@ -66,6 +61,11 @@
  },
  "loading_bg": {
   "id": "133915624466317",
+  "mod": "Approved",
+  "err": null
+ },
+ "banner_season": {
+  "id": "136500335311660",
   "mod": "Approved",
   "err": null
  }

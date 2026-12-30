@@ -58,6 +58,10 @@ def rameaux(nus=False):
         m = mats[cle] = bpy.data.materials.new("rameaux"); m.use_nodes = True; nt = m.node_tree; b = nt.nodes["Principled BSDF"]; b.inputs["Roughness"].default_value = .8
         n = nt.nodes.new("ShaderNodeTexImage"); n.image = bpy.data.images.load(A + f"/textures_pbr/{cle}_albedo.png"); nt.links.new(n.outputs[0], b.inputs["Base Color"]); nt.links.new(n.outputs[1], b.inputs["Alpha"])
     return mats[cle]
+def allume(force):
+    k = f"allume{force}"
+    if k not in mats: m = mats[k] = bpy.data.materials.new(k); m.use_nodes = True; b = m.node_tree.nodes["Principled BSDF"]; b.inputs["Emission Color"].default_value = (1, .62, .28, 1); b.inputs["Emission Strength"].default_value = force
+    return mats[k]
 files = {}
 for d in ("fbx", "fbx_v2", "fbx_v3", "fbx_v4", "fbx_v5"):
     if os.path.isdir(f"{A}/{d}"):
@@ -72,6 +76,8 @@ def model(name):
             for u in list(o.users_collection): u.objects.unlink(o)
             if o.type == "MESH":
                 c.objects.link(o); m = re.search(r"__([0-9A-Fa-f]{6})", o.name)
+                if SCN.get("nuit") and re.match(r"Fenetres|Lueur", o.name):  # éclairages de nuit du jeu (NightLights) : fenêtres et lampadaires allumés
+                    o.data.materials.clear(); o.data.materials.append(allume(2.2 if o.name.startswith("Fen") else 14)); continue
                 verre = re.match(r"Vitre|Glace|Fenetres", o.name)
                 look = ASP["pieces"].get(name + "|" + re.sub(r"\.\d{3}$", "", o.name)); h = "%02x%02x%02x" % tuple(int(x) for x in look["c"]) if look and look["c"] else (m.group(1) if m else "999999")
                 o.data.materials.clear(); o.data.materials.append(rameaux(o.name.startswith("Ramilles")) if o.name.startswith(("Rameaux", "Ramilles")) else mat(h, "verre" if verre else "", look["v"] if look else ""))
@@ -101,7 +107,7 @@ for r in rows:
         if (M.translation - C).length > FAR or f[1] in SCN.get("sans", []): continue
         if f[1] == "Pylon" and f[8]:
             h = float(f[3].split(",")[1]); M.translation.z -= h / 2; inst(f[8], M); continue
-        me = prim(f[6]).copy(); me.materials.clear(); me.materials.append(mat(f[4], "neon" if f[5] == "Neon" else "verre" if f[5] == "Glass" else "", ASP["base"].get(f[5], "")))
+        me = prim(f[6]).copy(); me.materials.clear(); me.materials.append(allume(10) if SCN.get("nuit") and f[1] == "Bulb" else mat(f[4], "neon" if f[5] == "Neon" else "verre" if f[5] == "Glass" else "", ASP["base"].get(f[5], "")))
         o = bpy.data.objects.new(f[1], me); s = [float(x) for x in f[3].split(",")]
         o.matrix_world = M @ Matrix.Diagonal((s[0], s[2], s[1], 1)); sc.collection.objects.link(o); np_ += 1
 L_ = open(ter, encoding="utf8").read().split("\n"); _, cx, cz, st, n = L_[0].split("|"); cx, cz, st, n = float(cx), float(cz), float(st), int(n)
