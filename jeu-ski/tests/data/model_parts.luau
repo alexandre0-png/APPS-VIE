@@ -378,9 +378,9 @@ return {
 	},
 	Fontaine = {
 		{ "Bassin__9A968F__pierre", 13.60, 3.00, 13.60, 400 },
-		{ "Colonne__9A968F__pierre", 4.40, 5.10, 4.40, 144 },
-		{ "Glace__BFE0F2", 11.20, 0.30, 11.20, 156 },
-		{ "Neige__FAFAFA__neige", 11.40, 0.72, 11.40, 108 },
+		{ "Colonne__9A968F__pierre", 6.00, 4.25, 6.00, 280 },
+		{ "Glace__BFE0F2", 10.70, 3.42, 10.70, 556 },
+		{ "Neige__FAFAFA__neige", 12.59, 4.15, 12.59, 1356 },
 	},
 	Garderie = {
 		{ "Appui__7A5A40__bois", 22.70, 8.31, 16.73, 130 },
@@ -1081,9 +1081,9 @@ return {
 		{ "Traverse__8A6A4A__bois", 3.58, 3.23, 0.17, 24 },
 	},
 	Souche = {
-		{ "Coupe__C9A878__bois", 2.53, 0.05, 2.60, 52 },
-		{ "Neige__FAFAFA__neige", 2.60, 0.45, 2.60, 52 },
-		{ "Souche__7A5A3E__ecorce", 3.40, 2.40, 3.40, 44 },
+		{ "Coupe__C9A878__bois", 2.60, 0.05, 2.60, 60 },
+		{ "Neige__FAFAFA__neige", 3.06, 0.57, 3.02, 168 },
+		{ "Souche__7A5A3E__ecorce", 3.31, 2.40, 3.40, 52 },
 	},
 	Tree_Birch_A = {
 		{ "Branche__D9D4C8__ecorce", 13.10, 16.07, 10.98, 144 },

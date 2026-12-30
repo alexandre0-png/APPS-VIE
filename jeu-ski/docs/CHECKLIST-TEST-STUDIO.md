@@ -25,6 +25,11 @@ Les règles du jeu (achats, sauvegarde, saison, courses, bataille, freestyle, re
 - [ ] Mur des Bosses : bosses en quinconce visibles, petits sauts de l'une à l'autre à vive allure, côté lisse pour les éviter. Si ça secoue trop : `roughness` dans `Config/Tracks/NoireBosses.luau` (2,8 → 2,2).
 - [ ] Paramètres > réduire les mouvements, puis Mur des Bosses : la caméra est plus calme qu'en mode normal.
 - [ ] Téléphone couché, nouveau profil : la carte du tutoriel est au-dessus des boutons de glisse, textes lisibles, Menu et Chausser accessibles.
+- [ ] Patinoire de jour : patineurs qui tournent dans le même sens, penchés dans les virages, lames au ras de la glace.
+- [ ] Combe Est et Couloir des Marmottes : rochers enneigés entre les filets orange ; on les percute, on peut slalomer entre eux.
+- [ ] Bas de la « Descente du Lac », tout droit après l'arrivée : lac gelé, rive naturelle, on glisse dessus.
+- [ ] Lieux à découvrir : belvédères de bois, feux de camp allumés, cabane de la Combe Secrète, sommet balisé ; écriteaux lisibles.
+- [ ] Écran Jouer, seul : modes de bataille grisés avec le nombre de joueurs qui manquent.
 - [ ] Refuge du Sommet entier hors de la neige ; drapeaux des arènes sur mât d'acier.
 
 **Ajouts du 2026-12-29 (réalisme), à regarder pendant le même test :**

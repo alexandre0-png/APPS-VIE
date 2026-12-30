@@ -63,7 +63,7 @@ def allume(force):
     if k not in mats: m = mats[k] = bpy.data.materials.new(k); m.use_nodes = True; b = m.node_tree.nodes["Principled BSDF"]; b.inputs["Emission Color"].default_value = (1, .62, .28, 1); b.inputs["Emission Strength"].default_value = force
     return mats[k]
 files = {}
-for d in ("fbx", "fbx_v2", "fbx_v3", "fbx_v4", "fbx_v5"):
+for d in ("fbx", "fbx_v2", "fbx_v3", "fbx_v4", "fbx_v5", "fbx_v6"):
     if os.path.isdir(f"{A}/{d}"):
         for f in os.listdir(f"{A}/{d}"):
             if f.endswith(".fbx"): files[f[:-4]] = f"{A}/{d}/{f}"

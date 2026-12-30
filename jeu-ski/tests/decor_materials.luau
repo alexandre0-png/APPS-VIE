@@ -126,7 +126,7 @@ end)
 H.test("tous les FBX du jeu : chaque pièce nommée Clé__RRGGBB reçoit un matériau, variantes toutes au catalogue", function()
 	local total, resolved, missing = 0, 0, {}
 	local seen: { [string]: boolean } = {}
-	for _, dir in ipairs({ "assets/fbx", "assets/fbx_v2", "assets/fbx_v3", "assets/fbx_v4", "assets/fbx_v5" }) do
+	for _, dir in ipairs({ "assets/fbx", "assets/fbx_v2", "assets/fbx_v3", "assets/fbx_v4", "assets/fbx_v5", "assets/fbx_v6" }) do
 		for _, f in ipairs(fs.readDir(dir)) do
 			if string.sub(f, -4) == ".fbx" then
 				local model = string.gsub(string.sub(f, 1, -5), "_LOD%d$", "")

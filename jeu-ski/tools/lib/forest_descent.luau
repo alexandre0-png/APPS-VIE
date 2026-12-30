@@ -24,9 +24,14 @@ local function cost(cx: number, cz: number)
 		for i = 0, F.chunk // sub - 1 do
 			for j = 0, F.chunk // sub - 1 do
 				local x0, z0 = cx * F.chunk + i * sub, cz * F.chunk + j * sub
-				local t0 = os.clock()
-				local list = ForestPlan.generate(Forest, { heightAt = env.heightAt, clearance = env.clearance, rect = { x0 = x0, z0 = z0, x1 = x0 + sub, z1 = z0 + sub }, qualityScale = 1 })
-				table.insert(c, (os.clock() - t0) * 1000)
+				local rect = { x0 = x0, z0 = z0, x1 = x0 + sub, z1 = z0 + sub }
+				local best, list = math.huge, nil
+				for _ = 1, 2 do -- meilleur de deux : une interruption de la machine ne compte pas comme du calcul
+					local t0 = os.clock()
+					list = ForestPlan.generate(Forest, { heightAt = env.heightAt, clearance = env.clearance, rect = rect, qualityScale = 1 })
+					best = math.min(best, (os.clock() - t0) * 1000)
+				end
+				table.insert(c, best)
 				c.items += #list
 			end
 		end

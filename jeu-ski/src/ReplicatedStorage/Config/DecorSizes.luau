@@ -78,7 +78,7 @@ return {
 	Sign_Trail_Freeride = { 4.000, 8.000, 1.000 },
 	Sign_Trail_Green = { 4.000, 8.000, 1.000 },
 	Sign_Trail_Red = { 4.000, 8.000, 1.000 },
-	Souche = { 3.400, 2.834, 3.400 },
+	Souche = { 3.315, 2.814, 3.400 },
 	Tree_Birch_A = { 16.351, 25.119, 14.174 },
 	Tree_Birch_A_LOD1 = { 14.496, 22.618, 10.811 },
 	Tree_Birch_A_LOD2 = { 14.496, 22.618, 10.811 },
