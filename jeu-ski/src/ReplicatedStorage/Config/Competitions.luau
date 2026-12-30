@@ -111,6 +111,8 @@ Competitions.Battle = {
 	LobbySeconds = 25,
 	QueueTimeoutSeconds = 90, -- file sans assez de joueurs : sortie automatique (motif not_enough_players)
 	MergeAfterSeconds = 20, -- files incomplètes de modes différents : regroupées si, ensemble, elles suffisent à un mode
+	InviteAfterSeconds = 5, -- attente réelle avant d'appeler les joueurs libres
+	InviteRepeatSeconds = 300, -- délai entre deux appels pour un même demandeur
 	InviteCooldownSeconds = 60, -- un appel « quelqu'un cherche une bataille » au plus par minute et par serveur
 	CountdownSeconds = 5,
 	Rounds = { IntermissionSeconds = 8 }, -- entracte entre deux manches (modes à plusieurs manches)

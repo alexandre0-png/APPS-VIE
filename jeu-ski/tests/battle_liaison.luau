@@ -276,18 +276,43 @@ H.test("files réunies : le mode le plus demandé l'emporte ; insuffisant à eux
 	H.eq(v2.c.byPlayer["2"], "queue:ffa")
 end)
 
-H.test("appel aux joueurs libres : une fois par minute, jamais à un joueur occupé ni quand la file suffit", function()
+H.test("appel aux joueurs libres : après 5 s d'attente, une fois par minute, jamais à un joueur occupé ni quand la file suffit", function()
 	local w = world({ "1", "2", "3", "4", "5" })
 	w.act:claim("3", "race")
 	w.join("ffa", { "1" })
+	H.eq(notified(w, "2", "battle.queue.invite"), 0, "pas dès l'entrée")
+	w.run(w.cfg.InviteAfterSeconds + 1, 0.5)
 	H.eq(notified(w, "1", "battle.queue.invite"), 0, "pas à celui qui attend")
 	H.eq(notified(w, "2", "battle.queue.invite"), 1)
 	H.eq(notified(w, "3", "battle.queue.invite"), 0, "en course")
+	w.run(w.cfg.InviteCooldownSeconds + 5, 0.5)
+	H.eq(notified(w, "2", "battle.queue.invite"), 1, "un même demandeur n'appelle pas toutes les minutes")
+	local full = world({ "1", "2", "3", "4" })
+	full.join("ffa", { "1", "2", "3" })
+	full.run(full.cfg.InviteAfterSeconds + 2, 0.5)
+	H.eq(notified(full, "4", "battle.queue.invite"), 0, "la file suffit : aucun appel")
+end)
+
+H.test("appel : entrer et sortir en boucle n'appelle personne ; celui qui attend vraiment garde son appel", function()
+	local w = world({ "1", "2", "3" })
+	for _ = 1, 100 do
+		w.join("ffa", { "1" })
+		w.run(1, 0.5)
+		w.t += 1
+		w.c:requestLeave("1")
+	end
+	H.eq(notified(w, "3", "battle.queue.invite"), 0)
 	w.join("ffa", { "2" })
-	H.eq(notified(w, "4", "battle.queue.invite"), 1, "pas de deuxième appel dans la minute")
-	w.t += w.cfg.InviteCooldownSeconds + 1
-	w.join("ffa", { "4" })
-	H.eq(notified(w, "5", "battle.queue.invite"), 1, "la file suffit : aucun appel")
+	w.run(w.cfg.InviteAfterSeconds + 1, 0.5)
+	H.eq(notified(w, "3", "battle.queue.invite"), 1)
+end)
+
+H.test("trois joueurs dans un même mode à quatre : passés dans un mode à trois au lieu d'expirer", function()
+	local w = world({ "1", "2", "3" })
+	w.join("teams", { "1", "2", "3" })
+	w.run(w.cfg.LobbySeconds + 5, 0.5)
+	local m = w.c.matches[w.c.byPlayer["1"]]
+	H.ok(m and m.mode == "ffa" and w.c.byPlayer["3"] == m.id, "match à trois")
 end)
 
 H.test("C : parti du match A et entré dans le match B, le joueur ne reçoit plus rien de A (tirs, touches, fin)", function()

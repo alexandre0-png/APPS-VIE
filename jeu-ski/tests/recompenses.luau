@@ -88,12 +88,17 @@ H.test("ancienne sauvegarde (sans owed ni targets), entrées illisibles, solde l
 	for d = 1, 60 do
 		core:refresh(s, MONDAY + d * DAY, ctxAt(5))
 		finishMission(s, firstActive(s, "daily"))
+		if d == 52 then
+			finishMission(s, firstActive(s, "weekly"))
+		end
 	end
-	local n = 0
-	for _ in s.owed do
+	local n, weekly = 0, 0
+	for _, e in s.owed do
 		n += 1
+		weekly += if core.byId[e.id].kind == "weekly" then 1 else 0
 	end
 	H.eq(n, MissionsCore.MaxOwed)
+	H.eq(weekly, 1, "une hebdomadaire récente passe avant des quotidiennes plus vieilles")
 end)
 
 -- Jour où « Parcourir N km » est tirée.

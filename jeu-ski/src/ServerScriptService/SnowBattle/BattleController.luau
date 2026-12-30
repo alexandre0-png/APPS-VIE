@@ -29,6 +29,7 @@ function Controller.new(deps)
 	self.matches = {}
 	self.byPlayer = {} -- [key] = "queue:<mode>" | matchId
 	self.lastAction = {}
+	self.inviters = {} -- [clé] = dernier appel lancé pour ce joueur (gardé après sa sortie de file : pas d'appels en boucle)
 	self.counter = 0
 	self.lastPurge = 0
 	self.stats = { matches = 0, ended = 0, rewarded = 0, throws = 0, rejectedThrows = 0 }
@@ -74,11 +75,24 @@ local function sendQueue(self, mode: string)
 end
 
 -- Une file manque de monde : les joueurs libres du serveur sont prévenus (ils ne voyaient rien ; trois joueurs pouvaient ne jamais se trouver).
-local function invite(self, mode: string, now: number)
-	if not self.d.others or #(self.queues[mode] or {}) >= self.d.cfg.ModeRules[mode].minPlayers then
+-- Appelé par tick : après InviteAfterSeconds de vraie attente (un aller-retour dans la file n'appelle personne), une fois par serveur toutes les
+-- InviteCooldownSeconds et une fois par demandeur toutes les InviteRepeatSeconds.
+local function invite(self, now: number)
+	if not self.d.others or (self.lastInvite and now - self.lastInvite < self.d.cfg.InviteCooldownSeconds) then
 		return
 	end
-	if self.lastInvite and now - self.lastInvite < self.d.cfg.InviteCooldownSeconds then
+	local caller: string? = nil
+	for mode, q in self.queues do
+		if #q < self.d.cfg.ModeRules[mode].minPlayers then
+			for _, e in q do
+				local last = self.inviters[e.key]
+				if now - e.queuedAt >= self.d.cfg.InviteAfterSeconds and (last == nil or now - last >= self.d.cfg.InviteRepeatSeconds) then
+					caller = e.key
+				end
+			end
+		end
+	end
+	if not caller then
 		return
 	end
 	local sent = false
@@ -90,6 +104,7 @@ local function invite(self, mode: string, now: number)
 	end
 	if sent then
 		self.lastInvite = now
+		self.inviters[caller] = now
 	end
 end
 
@@ -119,7 +134,6 @@ function Controller:join(key: any, mode: any)
 		self.d.activity:claim(key, "battle")
 	end
 	sendQueue(self, mode)
-	invite(self, mode, now)
 	return true
 end
 
@@ -273,7 +287,7 @@ local function createMatch(self, mode: string, group, now: number)
 	return m
 end
 
--- Files incomplètes : trois joueurs dans trois modes attendaient 90 s puis échouaient tous. Dès que le plus ancien attend depuis
+-- Files incomplètes : trois joueurs dans trois modes, ou dans un même mode à quatre, attendaient 90 s puis échouaient tous. Dès que le plus ancien attend depuis
 -- MergeAfterSeconds, elles sont réunies dans le mode le plus demandé que l'effectif total permet (à égalité : le plus petit effectif requis).
 -- Chacun garde son ancienneté ; les joueurs déplacés sont prévenus.
 local function mergeQueues(self, now: number)
@@ -287,7 +301,7 @@ local function mergeQueues(self, now: number)
 			end
 		end
 	end
-	if #short < 2 or now - oldest < self.d.cfg.MergeAfterSeconds then
+	if #short == 0 or now - oldest < self.d.cfg.MergeAfterSeconds then
 		return
 	end
 	local target: string? = nil
@@ -480,6 +494,11 @@ end
 function Controller:tick(now: number)
 	if now - self.lastPurge >= 30 then
 		self.lastPurge = now
+		for key, t in self.inviters do
+			if now - t >= self.d.cfg.InviteRepeatSeconds then
+				self.inviters[key] = nil
+			end
+		end
 		for key, a in self.lastAction do
 			local fresh = false
 			for _, t in a do
@@ -493,6 +512,7 @@ function Controller:tick(now: number)
 		end
 	end
 	mergeQueues(self, now)
+	invite(self, now)
 	for mode in self.d.cfg.ModeRules do
 		formGroups(self, mode, now)
 		expireQueue(self, mode, now)

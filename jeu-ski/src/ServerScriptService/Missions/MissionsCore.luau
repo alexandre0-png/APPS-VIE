@@ -152,11 +152,18 @@ local function closePeriod(state: State, list: { any }, period: any)
 		table.insert(keys, key)
 	end
 	if #keys > Service.MaxOwed then
+		-- date commune : `period` compte des jours (≈ 20 800) pour le quotidien et des semaines (≈ 3 000) pour l'hebdomadaire, dont le dernier jour
+		-- est retenu. Comparés bruts, les hebdomadaires, les plus grosses, partaient toujours les premières.
+		local function dayOf(key: string): number
+			local period = tonumber(owed[key].period) or 0
+			return if period < 10000 then period * 7 + 3 else period
+		end
 		table.sort(keys, function(a, b)
-			local pa, pb = tonumber(owed[a].period) or 0, tonumber(owed[b].period) or 0
+			local pa, pb = dayOf(a), dayOf(b)
 			return if pa ~= pb then pa < pb else a < b
 		end)
 		for i = 1, #keys - Service.MaxOwed do
+			warn("[Missions] récompense due abandonnée (liste pleine) : " .. keys[i])
 			owed[keys[i]] = nil
 		end
 	end
