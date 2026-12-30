@@ -161,7 +161,7 @@ return {
 	},
 	-- Surfaces planes sans bâtiment (pas de collision de bâtiment ; décor plat) : patinoire et parking.
 	flats = {
-		{ id = "patinoire", kind = "rink", dx = 87, dz = -160, size = { 52, 1, 36 }, name = "Patinoire" },
+		{ id = "patinoire", kind = "rink", dx = 87, dz = -160, size = { 52, 1, 36 }, name = "Patinoire", gate = { at = -6, width = 7 } },
 	},
 
 	-- Signalétique d'orientation (offsets du centre ; `y` = altitude du sol hors plateau). `from` : point d'où l'on lit le panneau (la face

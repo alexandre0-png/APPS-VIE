@@ -30,6 +30,7 @@ REEL_VERSION=<n°> python3 tools/roblox_reel.py tools/reel/monde.luau 290
 | `monde` | monde entier construit par les scripts du jeu : durées, relief des 18 pistes, assise des modèles et des gares | écart moyen piste / neige 0,05 stud ; 12 gares au niveau ; 167 modèles posés, 1 seul à plus de 1,5 stud du sol (mazot contre un talus) |
 | `chemins` | trajets à pied (PathfindingService du moteur) | village → tapis, téléski, télécabine, télésiège du park : trouvés ; haut de chaque remontée → départs desservis : 21 sur 21 |
 | `congeres` | congères du village (`Shared/SnowPiles`, `Terrain:FillBall`) et neige au travers des pavés | 114 congères de 0,5 à 2,6 studs ; 0 point sur 6 104 au travers (786 au premier réglage, vert dans l'émulateur). `FillBall` : sommet à 0 → +0,7 stud, à 0,5 → +1,8, à 1 → +2,3 ; portée 5 à 7 studs |
+| `pieds` | écart entre le bas du mobilier et ce qui le porte | 0,5 stud de vide sous les lampadaires, bonshommes de neige et râteliers posés sur la neige ; corrigé, plus aucun objet au-dessus du sol |
 | `modules` | chargement des modules partagés et serveur | 334 sur 334 sans erreur |
 | `rig`, `rig2`, `rig3` | squelette des avatars actuels | R15 : `AnimationConstraint` ; R6 : `Motor6D` |
 

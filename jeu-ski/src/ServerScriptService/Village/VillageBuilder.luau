@@ -50,6 +50,15 @@ local function material(name: string): Enum.Material
 	return if ok and m then m else Enum.Material.SmoothPlastic
 end
 
+-- Bandes de la patinoire : planches peintes en blanc, main courante de bois brut, plinthe foncée, montants d'acier, tapis de caoutchouc.
+local RINK: { [string]: any } = {
+	board = { color = Color3.fromRGB(226, 226, 220), material = Enum.Material.WoodPlanks, solid = true },
+	rail = { color = Color3.fromRGB(126, 88, 56), material = Enum.Material.Wood, solid = false },
+	kick = { color = Color3.fromRGB(196, 160, 60), material = Enum.Material.SmoothPlastic, variant = "Ski_Peinture", solid = false },
+	post = { color = Color3.fromRGB(92, 97, 104), material = Enum.Material.Metal, solid = false },
+	mat = { color = Color3.fromRGB(38, 40, 44), material = Enum.Material.Rubber, solid = true },
+}
+
 -- Détails d'un bâtiment de remplacement : porte, fenêtres (NightWindow), enseigne (NightSign), cheminée fumante (budget borné).
 local function addDetails(model: Model, bodyCf: CFrame, size: Vector3, def: any, b: any, budget: { smoke: number })
 	local W = WorldLife.Village
@@ -351,6 +360,14 @@ function VillageBuilder.build(): Folder
 		)
 		if isRink then
 			p.Reflectance = 0.28 -- glace surfacée : reflet du ciel (Roblox n'a pas de réflexion planaire)
+			for _, q in ipairs(VillageKit.rink(f)) do
+				local look = RINK[q.kind]
+				local w = box("Rink_" .. q.kind, Vector3.new(q.sx, q.sy, q.sz), CFrame.new(c.x + f.dx + q.x, c.y + q.y, c.z + f.dz + q.z), look.color, look.material, ground, look.solid)
+				if look.variant then
+					w.MaterialVariant = look.variant
+				end
+				w.CastShadow = q.kind == "board"
+			end
 		end
 		p:SetAttribute("Flat", f.kind)
 		p:SetAttribute("DisplayName", f.name)
@@ -369,7 +386,9 @@ function VillageBuilder.build(): Folder
 			local onPlaza = VillageKit.plazaContains(Village, pr.x, pr.z)
 			-- Sur la neige réelle : le talus d'une piste peut mordre sur le bord du village et enterrer l'objet.
 			local snow = (WorldField.heightAt(field, c.x + pr.x, c.z + pr.z) or c.y) :: number
-			local y = math.max(c.y + (if onPlaza then 1 else 0.5), snow) + sz.Y / 2
+			-- Pied sur ce qui porte vraiment l'objet : place, pavé de rue, ou neige (où il s'enfonce un peu). Mesuré : 0,5 stud de vide sinon.
+			local paved = onPlaza or VillageKit.onStreet(Village, pr.x, pr.z)
+			local y = math.max(c.y + (if onPlaza then 1 elseif paved then 0.5 else -0.15), snow - (if paved then 0 else 0.15)) + sz.Y / 2
 			local solid = pr.kind == "fountain" or pr.kind == "groomer" or pr.kind == "car"
 			local p = box(pr.kind .. "_" .. i, sz, CFrame.new(c.x + pr.x, y, c.z + pr.z) * CFrame.Angles(0, math.rad(pr.yaw), 0), rgb(def.color), material(def.material), props, solid)
 			p.CanQuery = false

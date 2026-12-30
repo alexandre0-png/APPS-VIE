@@ -90,6 +90,16 @@ function VillageKit.plazaContains(v: any, x: number, z: number): boolean
 	return x >= r[1] and x <= r[2] and z >= r[3] and z <= r[4]
 end
 
+function VillageKit.onStreet(v: any, x: number, z: number): boolean
+	for _, st in ipairs(v.streets or {}) do
+		local r = VillageKit.streetRect(st)
+		if x >= r[1] and x <= r[2] and z >= r[3] and z <= r[4] then
+			return true
+		end
+	end
+	return false
+end
+
 -- Lacet (degrés, quart de tour) pour que la façade (+Z local) regarde (tx, tz) depuis (x, z).
 function VillageKit.faceYaw(x: number, z: number, tx: number, tz: number): number
 	local deg = math.deg(math.atan2(tx - x, tz - z))
@@ -346,6 +356,45 @@ function VillageKit.arrow(from: { number }, x: number, z: number, to: { number }
 	local cross, dot = lx * tz - lz * tx, lx * tx + lz * tz
 	local angle = math.deg(math.atan2(cross, dot)) -- positif : à droite du lecteur
 	return if math.abs(angle) < 45 then "↑" elseif angle > 0 then "→" else "←"
+end
+
+-- Patinoire de village : bandes de bois autour de la glace (repère du centre de la glace, y = 0 au niveau de la neige), avec une entrée de
+-- `gate.width` studs sur le côté sud, à `gate.at` du milieu. Pièces : { kind, x, y, z, sx, sy, sz }.
+function VillageKit.rink(f: any): { { kind: string, x: number, y: number, z: number, sx: number, sy: number, sz: number } }
+	local out = {}
+	local hx, hz, T = f.size[1] / 2, f.size[3] / 2, 0.4
+	local gate = f.gate or { at = 0, width = 7 }
+	local function add(kind: string, x: number, y: number, z: number, sx: number, sy: number, sz: number)
+		table.insert(out, { kind = kind, x = x, y = y, z = z, sx = sx, sy = sy, sz = sz })
+	end
+	-- a..b : portion de bande le long de l'axe, `at` : position de sa face
+	local function run(alongX: boolean, a: number, b: number, at: number, outward: number)
+		local mid, len = (a + b) / 2, b - a
+		local function piece(kind: string, y: number, h: number, thick: number, off: number)
+			local across = at + outward * off
+			if alongX then
+				add(kind, mid, y, across, len, h, thick)
+			else
+				add(kind, across, y, mid, thick, h, len)
+			end
+		end
+		piece("board", 1.5, 3, T, T / 2)
+		piece("rail", 3.1, 0.25, 0.75, T / 2)
+		piece("kick", 0.95, 0.6, T + 0.12, T / 2)
+		local n = math.max(math.ceil(len / 9), 1)
+		for i = 0, n do
+			local q = math.clamp(a + len * i / n, a + 0.2, b - 0.2)
+			local across = at + outward * (T + 0.15)
+			add("post", if alongX then q else across, 1.5, if alongX then across else q, 0.35, 3, 0.35)
+		end
+	end
+	run(true, -hx - T, hx + T, -hz, -1)
+	run(false, -hz, hz, -hx, -1)
+	run(false, -hz, hz, hx, 1)
+	run(true, -hx - T, gate.at - gate.width / 2, hz, 1)
+	run(true, gate.at + gate.width / 2, hx + T, hz, 1)
+	add("mat", gate.at, 0.2, hz + 2.6, gate.width, 0.4, 5) -- marche de caoutchouc devant l'entrée (glace à 0,7)
+	return out
 end
 
 function VillageKit.validate(v: any, lifts: any?): { string }

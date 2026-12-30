@@ -232,6 +232,46 @@ check("rejette patinoire sur un bâtiment", mut(function(v)
 	v.flats[1].dx = 150
 	v.flats[1].dz = -110
 end) > 0)
+-- Patinoire : bande continue sauf à l'entrée, assez large pour passer, et tournée vers le passage entre l'école et la garderie.
+do
+	local f = Village.flats[1]
+	local pieces = VillageKit.rink(f)
+	local hx, hz = f.size[1] / 2, f.size[3] / 2
+	local function blocked(x: number, z: number): boolean
+		for _, q in ipairs(pieces) do
+			if q.kind == "board" and math.abs(x - q.x) <= q.sx / 2 and math.abs(z - q.z) <= q.sz / 2 then
+				return true
+			end
+		end
+		return false
+	end
+	local holes = { n = 0, lo = 99, hi = -99, other = 0 }
+	for i = -hx * 10, hx * 10 do
+		local x = i / 10
+		if not blocked(x, hz + 0.2) then
+			holes.n += 1
+			holes.lo, holes.hi = math.min(holes.lo, x), math.max(holes.hi, x)
+		end
+		holes.other += if blocked(x, -hz - 0.2) then 0 else 1
+	end
+	for i = -hz * 10, hz * 10 do
+		for _, s in ipairs({ -1, 1 }) do
+			holes.other += if blocked(s * (hx + 0.2), i / 10) then 0 else 1
+		end
+	end
+	check("patinoire : bande sans trou ailleurs qu'à l'entrée", holes.other == 0)
+	check("patinoire : entrée de 6 studs au moins, d'un seul tenant", holes.hi - holes.lo >= 6 and math.abs(holes.n - ((holes.hi - holes.lo) * 10 + 1)) < 1.5)
+	local free = true
+	for _, b in ipairs(VillageKit.layout(Village)) do
+		local x0, x1, z0, z1 = VillageKit.footprint(b)
+		if f.dx + f.gate.at > x0 - 3 and f.dx + f.gate.at < x1 + 3 and z0 > f.dz + hz and z0 < -60 and z1 > f.dz then
+			free = false
+		end
+	end
+	check("patinoire : l'entrée donne sur un passage libre", free)
+end
+-- Pieds des objets : pavé reconnu, neige ailleurs.
+check("lampadaire de rue : hors du pavé, donc posé sur la neige", not VillageKit.onStreet(Village, 0, 115) and VillageKit.onStreet(Village, 0, 100))
 -- Contrats du constructeur : tags pour Ambiances, fumée bornée, repli procédural par ModelName.
 for _, needle in ipairs({ '"NightWindow"', '"NightSign"', '"NightLamp"', "ParticleEmitter", "maxSmoke", '"ModelName"', "light.Enabled = false" }) do
 	check("constructeur : " .. needle, string.find(builderSrc, needle, 1, true) ~= nil)

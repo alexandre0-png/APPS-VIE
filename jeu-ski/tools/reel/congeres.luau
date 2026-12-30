@@ -39,4 +39,10 @@ for i, r in rects do
 		end
 	end
 end
-return { congeres = #plan, hauteur = ("%.2f à %.2f, moyenne %.2f, écart au plan %.2f"):format(lo, hi, sum / #plan, err), paves = ("%d points sur %d au travers, %.2f au plus"):format(through, n, worst), ou = where, etapes = WS:GetAttribute("WorldStages") }
+return {
+	congeres = #plan,
+	hauteur = ("%.2f à %.2f, moyenne %.2f, écart au plan %.2f"):format(lo, hi, sum / #plan, err),
+	paves = ("%d points sur %d au travers, %.2f au plus"):format(through, n, worst),
+	ou = where,
+	etapes = WS:GetAttribute("WorldStages"),
+}
