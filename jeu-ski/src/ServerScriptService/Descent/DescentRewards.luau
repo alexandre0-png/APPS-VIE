@@ -106,7 +106,8 @@ end
 -- Descente : { kind = "descent", rewarded, counted, coins, xp, tokens, reputation, record, cooldownSec, reason?, discoveries = {}, trackId? }
 -- summary = mesure de la Glisse ; job = résultat de `prepare` (nil si non récompensable) ; res = résultat de
 -- Progression.reportActivity (nil si aucun appel). Retour nil : rien à notifier (descente invalide sans délai en cours).
-function DescentRewards.result(summary, job, res)
+-- floor = Config/Descent.TooShortNotice : sous ces seuils, « trop courte » n'est pas signalée (rien n'a été tenté).
+function DescentRewards.result(summary, job, res, floor)
 	if type(summary) ~= "table" then
 		return nil
 	end
@@ -131,6 +132,9 @@ function DescentRewards.result(summary, job, res)
 		-- Glisse interrompue par un déplacement imposé (« Aller au départ », retour au départ, remontée) : le joueur n'a pas
 		-- terminé une descente trop courte, il a été déplacé. Aucun avis d'erreur (il s'affichait à chaque « Aller au départ »
 		-- demandé en glissant sur le plateau de départ).
+		return nil
+	end
+	if not job and cooldown == 0 and floor and (count(summary.distance, 1e5) < floor.minStuds or (tonumber(summary.fraction) or 0) < floor.minFraction) then
 		return nil
 	end
 	if not job then

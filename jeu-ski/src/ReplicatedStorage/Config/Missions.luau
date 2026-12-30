@@ -12,6 +12,7 @@
 --   requires    : { level?, license?, reputationTier?, missionDone? } conditions d'accès
 --   steps       : liste ordonnée { id, event, target, conditions?, mode? } ; mode "count" (défaut) ou "sum"
 --   reward      : { coins?, tokens?, xp?, reputation?, unlock? } versé une fois, côté serveur
+--   beginner    : { belowLevel, target } (étape unique en mode "sum") : cible plus courte sous ce niveau, fixée au tirage pour la période
 --   estimatedMinutes : temps de jeu supplémentaire honnête, sert au contrôle de rentabilité
 -- }
 
@@ -120,7 +121,9 @@ Missions.Daily = {
 		kind = "daily",
 		slot = "hard",
 		titleKey = "mission.daily.distance_8km.title",
+		-- studs ; l'interface affiche la même distance que le compteur (UI.Hud.StudToMeter), l'identifiant « 8km » est historique
 		steps = { { id = "s1", event = "descent_finished", target = 8000, mode = "sum" } },
+		beginner = { belowLevel = 9, target = 4000 },
 		reward = { coins = 380, xp = 220, tokens = 2 },
 		estimatedMinutes = 16,
 	},

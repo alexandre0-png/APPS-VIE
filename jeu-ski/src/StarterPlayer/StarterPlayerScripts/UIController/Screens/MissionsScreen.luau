@@ -4,6 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local MissionsModel = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UI"):WaitForChild("MissionsModel"))
 local StreakModel = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UI"):WaitForChild("StreakModel"))
+local UI = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("UI"))
 local Net = require(script.Parent.Parent.Net)
 local Theme = require(script.Parent.Parent.Theme)
 local W = require(script.Parent.Parent.Widgets)
@@ -472,7 +473,7 @@ function MissionsScreen.render(container: Instance, ctx, env)
 						name = "StateIcon",
 					})
 					W.label(ctx, body, {
-						text = ctx.t(m.titleKey),
+						text = ctx.t(m.titleKey, MissionsModel.titleParams(m.target, UI.Hud.StudToMeter, ctx.lang())),
 						size = 20,
 						bold = true,
 						dark = true,

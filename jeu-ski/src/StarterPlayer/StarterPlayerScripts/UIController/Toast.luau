@@ -1,4 +1,4 @@
--- UIController/Toast : message court en bas de l'écran (retours système, notifications serveur localisées), sur une carte de glace.
+-- UIController/Toast (au plus UI.Toast.MaxVisible à la fois, voir Shared/UI/ToastQueue) : message court en bas de l'écran (retours système, notifications serveur localisées), sur une carte de glace.
 -- Hauteur automatique (les textes longs, en allemand par exemple, passent à la ligne sans déborder). Entrée en fondu + rebond
 -- léger, sortie en fondu (sans animation si « réduire les effets »). Erreur : carte teintée de rouge.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -6,12 +6,17 @@ local TweenService = game:GetService("TweenService")
 local UI = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("UI"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 local W = require(script.Parent:WaitForChild("Widgets"))
+local ToastQueue = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UI"):WaitForChild("ToastQueue"))
 
 local Toast = {}
 
 local ERROR_TINT = Color3.fromRGB(255, 160, 160)
 
--- host : ScreenGui existant ; retourne show(text, isError?) -> TextLabel (le texte peut être modifié ensuite : compteurs animés).
+local queue = ToastQueue.new(UI.Toast) -- gardée quand l'interface est reconstruite : les messages en attente ne sont pas perdus
+
+-- host : ScreenGui existant ; retourne show(text, isError?, opts?).
+-- opts : { key?, onShow(label)?, onDrop()?, onClick()? } ; onShow reçoit l'étiquette affichée (compteurs animés) ; onClick : le message
+-- se touche. Le son part à l'affichage, pas à la demande.
 function Toast.attach(ctx, host: ScreenGui)
 	-- Portrait : la colonne monte (les boutons tactiles de Glisse et la bulle du tutoriel occupent le bas).
 	local camera = workspace.CurrentCamera
@@ -28,7 +33,13 @@ function Toast.attach(ctx, host: ScreenGui)
 	local layout = W.list(holder, true, ctx.px(14), Enum.HorizontalAlignment.Left)
 	layout.VerticalAlignment = Enum.VerticalAlignment.Bottom
 	local shown = 0
-	return function(text: string, isError: boolean?): TextLabel
+	local rows: { [any]: Instance } = {}
+	local waiting = false
+	local pump
+	queue:resetVisible()
+
+	local function display(item: any)
+		local text: string, isError: boolean = item.text, item.isError == true
 		shown += 1
 		local row = W.frame(holder, {
 			Name = "Toast",
@@ -36,6 +47,16 @@ function Toast.attach(ctx, host: ScreenGui)
 			AutomaticSize = Enum.AutomaticSize.Y,
 			LayoutOrder = shown,
 		})
+		rows[item] = row
+		-- fin d'affichage : la place est libérée pour le message suivant (sans effet si le message a déjà été chassé)
+		local function close()
+			if rows[item] == row then
+				rows[item] = nil
+				queue:done(item)
+				row:Destroy()
+				pump()
+			end
+		end
 		local skin = W.skin(row, "toast", 0.4 * ctx.profile.scale, { z = 1, tint = if isError then ERROR_TINT else nil })
 		local pad = W.frame(row, { Name = "Pad", Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, ZIndex = 2 })
 		W.create("UIPadding", {
@@ -76,18 +97,71 @@ function Toast.attach(ctx, host: ScreenGui)
 				return
 			end
 			if still then
-				row:Destroy()
+				close()
 				return
 			end
 			TweenService:Create(label, info, { TextTransparency = 1 }):Play()
 			TweenService:Create(stroke, info, { Transparency = 1 }):Play()
 			local tween = TweenService:Create(skin, info, { ImageTransparency = 1 })
-			tween.Completed:Connect(function()
-				row:Destroy()
-			end)
+			tween.Completed:Connect(close)
 			tween:Play()
 		end)
-		return label
+		if item.onClick then
+			local tap = W.create("TextButton", {
+				Name = "Open",
+				BackgroundTransparency = 1,
+				Text = "",
+				Size = UDim2.fromScale(1, 1),
+				ZIndex = 4,
+				Selectable = false,
+				AutoButtonColor = false,
+			}, row)
+			tap.Activated:Connect(function()
+				close()
+				item.onClick()
+			end)
+		end
+		ctx.sound(if isError then "ui_erreur" else "toast")
+		if item.onShow then
+			item.onShow(label)
+		end
+	end
+
+	pump = function()
+		if waiting or not host.Parent then
+			return
+		end
+		local now = os.clock()
+		if host.Parent:FindFirstChild("SkiLoading") then
+			-- écran de chargement au-dessus : rien ne serait lu, les messages attendent qu'il se lève
+			waiting = true
+			queue:hold(now)
+			task.delay(0.5, function()
+				waiting = false
+				pump()
+			end)
+			return
+		end
+		local evicted = queue:evict(now)
+		if evicted then
+			local row = rows[evicted]
+			rows[evicted] = nil
+			if row then
+				row:Destroy()
+			end
+		end
+		local item = queue:take(now)
+		while item do
+			display(item)
+			item = queue:take(now)
+		end
+	end
+	task.defer(pump) -- messages restés en file avant une reconstruction
+
+	return function(text: string, isError: boolean?, opts: any)
+		local o = opts or {}
+		queue:push({ text = text, isError = isError == true, key = o.key, onShow = o.onShow, onDrop = o.onDrop, onClick = o.onClick }, os.clock())
+		pump()
 	end
 end
 

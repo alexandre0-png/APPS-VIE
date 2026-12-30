@@ -18,4 +18,9 @@ Descent.MinImprovementSeconds = 0.5
 -- Notification du joueur (DescentResult) : intervalle minimal entre deux envois du même type, par joueur.
 Descent.NotifyMinInterval = 1
 
+-- « Descente trop courte » : silence si la descente n'a pas vraiment été entamée (traverser le haut d'une piste à skis, glisser de
+-- quelques mètres près d'un départ). Il faut dépasser LES DEUX seuils pour que l'avis parte. Affichage seulement : la mesure et la
+-- récompense ne lisent pas ces valeurs.
+Descent.TooShortNotice = { minStuds = 40, minFraction = 0.15 }
+
 return Descent

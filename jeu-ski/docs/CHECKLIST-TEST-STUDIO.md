@@ -31,6 +31,9 @@ Les règles du jeu (achats, sauvegarde, saison, courses, bataille, freestyle, re
 - [ ] Lieux à découvrir : belvédères de bois, feux de camp allumés, cabane de la Combe Secrète, sommet balisé ; écriteaux lisibles.
 - [ ] Écran Jouer, seul : modes de bataille grisés avec le nombre de joueurs qui manquent.
 - [ ] Refuge du Sommet entier hors de la neige ; drapeaux des arènes sur mât d'acier.
+- [ ] Première course d'un nouveau profil : jamais plus de 2 messages à la fois à gauche, on a le temps de les lire ; « Niveau 3 !  Snowpark ouvert ! » tient sur la carte, sur PC et téléphone couché.
+- [ ] Toucher « Récompense du jour à récupérer… » ouvre l'écran Missions ; sur téléphone, ce message ne gêne pas le pouce gauche.
+- [ ] Revenir le lendemain avec des missions terminées non réclamées : un message « Récompenses d'hier : +… » une fois le chargement levé, pièces ajoutées, rien de plus après une reconnexion.
 
 **Ajouts du 2026-12-29 (réalisme), à regarder pendant le même test :**
 - [ ] Sapins de près : aiguilles découpées, aucun rectangle visible autour des rameaux, pas de scintillement en reculant.

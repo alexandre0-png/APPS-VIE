@@ -318,4 +318,13 @@ UI.HelpDescents = 3
 
 UI.Anim = { Fast = 0.12, Normal = 0.2, Open = 0.16, Counter = 0.5, ToastSeconds = 3.5 }
 
+-- Messages courts (Shared/UI/ToastQueue) : 2 à la fois ; les autres attendent, puis sont abandonnés plutôt qu'affichés trop tard.
+UI.Toast = {
+	MaxVisible = 2,
+	MaxQueue = 5,
+	StaleSeconds = 10, -- attente maximale en file
+	MinShownSeconds = 1, -- un message chassé par une erreur avant ce délai retourne en file
+	OpenedSeconds = 60, -- après « Pistes bleues ouvertes ! », pas de « Encore N XP » pendant ce temps
+}
+
 return UI

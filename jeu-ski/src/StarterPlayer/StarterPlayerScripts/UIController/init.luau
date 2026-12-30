@@ -56,6 +56,7 @@ local RewardModel = require(Shared.UI.RewardModel)
 local StreakModel = require(Shared.UI.StreakModel)
 local AchievementsModel = require(Shared.UI.AchievementsModel)
 local LiveModel = require(Shared.UI.LiveModel)
+local MissionNotices = require(script.MissionNotices)
 local RewardFeed = require(script.RewardFeed)
 local SettingsApply = require(script.SettingsApply)
 local SettingsScreen = require(script.Screens.SettingsScreen)
@@ -92,10 +93,11 @@ local started = false
 local lastInput: string? = nil
 -- Descentes finies (profil serveur, puis +1 par résultat reçu) ; nil tant que le profil est inconnu : aucun repère ni aide à tort.
 local descents: number? = nil
-local badges: { [string]: boolean } = {} -- pastilles du menu ({ missions = true } : récompense du jour à récupérer)
+local badges: { [string]: boolean? } = {} -- pastilles du menu ({ missions = true } : série du jour ou mission à récupérer, voir MissionNotices)
 -- Inscription en attente de réponse : le menu ne se ferme qu'à l'acceptation du serveur. { kind, trackId?, at }
 local pendingJoin: { kind: string, trackId: string?, at: number }? = nil
 local PENDING_JOIN_SECONDS = 6
+local PROFILE_WAIT_SECONDS = 30
 local profileKey = ""
 -- Derniers états serveur de course / bataille / freestyle et visibilité du HUD : rejoués après une reconstruction de
 -- l'interface (rotation, changement de plateforme ou de langue) pour ne pas perdre bandeau, bouton Quitter et chrono.
@@ -295,23 +297,77 @@ local function playSound(name: string)
 	UISounds.play(name, State.settings.reduce_effects == true)
 end
 
-local function showToast(message: string, isError: boolean?): TextLabel?
+-- opts : voir UIController/Toast (clé de regroupement, affichage, toucher). Le son part quand le message s'affiche.
+local function showToast(message: string, isError: boolean?, opts: any)
 	if views then
-		playSound(if isError then "ui_erreur" else "toast")
-		return views.toast.show(message, isError)
+		views.toast.show(message, isError, opts)
 	end
-	return nil
 end
 
 local feed = RewardFeed.new({
-	show = function(message: string)
-		return showToast(message) :: any
+	show = function(message: string, opts: any)
+		showToast(message, false, opts)
 	end,
 	t = function(key: string, params: { [string]: any }?)
 		return text:t(key, State.language, params)
 	end,
+	known = function(key: string): boolean
+		return Locale.Strings[key] ~= nil
+	end,
+	openedSeconds = UI.Toast.OpenedSeconds,
 	reduceMotion = function()
 		return State.settings.reduce_effects == true or State.settings.reduce_camera_motion == true
+	end,
+})
+
+local function openMissions()
+	UIController.openMenu("missions")
+end
+
+-- Messages reçus avant le profil (récompenses d'hier, niveau gagné à l'arrivée) : la langue du joueur n'est connue qu'avec lui.
+-- Rejoués dans l'ordre d'arrivée.
+local held: { () -> () } = {}
+local function afterProfile(fn: () -> ())
+	if State.profileLoaded and #held == 0 then
+		fn()
+		return
+	end
+	table.insert(held, fn)
+	if #held > 1 then
+		return -- l'attente est déjà lancée
+	end
+	task.spawn(function()
+		local deadline = os.clock() + PROFILE_WAIT_SECONDS
+		while not State.profileLoaded and os.clock() < deadline do
+			task.wait(0.1)
+		end
+		local list = held
+		held = {}
+		for _, f in list do
+			f()
+		end
+	end)
+end
+
+local notices = MissionNotices.new({
+	afterProfile = afterProfile,
+	show = showToast,
+	t = function(key: string, params: { [string]: any }?)
+		return text:t(key, State.language, params)
+	end,
+	known = function(key: string): boolean
+		return Locale.Strings[key] ~= nil
+	end,
+	lang = function(): string
+		return State.language
+	end,
+	gains = feed.gainsText,
+	openMissions = openMissions,
+	onBadge = function(visible: boolean)
+		badges.missions = visible or nil
+		if views then
+			views.menu.refreshBadges()
+		end
 	end,
 })
 
@@ -374,12 +430,7 @@ local function buildViews()
 	renderers.missions = function(container: Instance, c)
 		return MissionsScreen.render(container, c, {
 			toast = showToast,
-			onStreakClaimed = function()
-				badges.missions = nil
-				if views then
-					views.menu.refreshBadges()
-				end
-			end,
+			onStreakClaimed = notices.streakClaimed,
 		})
 	end
 	renderers.play = function(container: Instance, c)
@@ -551,14 +602,12 @@ local function dailyReturn()
 		while playerGui:FindFirstChild("SkiLoading") and os.clock() < deadline do
 			task.wait(0.5)
 		end
-		local ok, payload = Net.invoke("RequestStreak")
-		local streak = if ok then StreakModel.normalize(payload) else nil
+		local streak = notices.fetchStreak()
 		if streak and StreakModel.canClaim(streak) then
-			badges.missions = true
-			if views then
-				views.menu.refreshBadges()
-			end
-			showToast(text:t("ui.daily.ready.label", State.language, { n = TextModel.number(streak.nextReward, State.language) }))
+			showToast(text:t("ui.daily.ready.body", State.language, { n = TextModel.number(streak.nextReward, State.language) }), false, { onClick = openMissions })
+		end
+		if feed.openedRecently() then
+			return -- « Pistes bleues ouvertes ! » vient de s'afficher : ce n'est pas le moment d'annoncer ce qui manque encore
 		end
 		local goal = AccessModel.nextUnlock(ProgressionConfig, Lifts.list(false), TracksConfig.list(false), TracksConfig.get, State.wallet.xp)
 		if goal then
@@ -656,6 +705,7 @@ guide = BeginnerGuide.new({
 })
 
 local function bindRemotes()
+	notices.bind() -- missions prêtes (pastille, message groupé), récompenses d'hier : avant les niveaux gagnés grâce à elles
 	task.spawn(function()
 		local ok, remote = pcall(Remotes.get, Names.DataReady)
 		if ok then
@@ -727,10 +777,12 @@ local function bindRemotes()
 			local ok, remote = pcall(Remotes.get, Names.ProgressionChanged)
 			if ok then
 				(remote :: RemoteEvent).OnClientEvent:Connect(function(summary: any)
-					feed.pushProgression(summary)
-					if next(RewardModel.progression(summary)) ~= nil then
-						playSound("niveau")
-					end
+					afterProfile(function()
+						feed.pushProgression(summary)
+						if next(RewardModel.progression(summary)) ~= nil then
+							playSound("niveau")
+						end
+					end)
 				end)
 			end
 		end
@@ -896,27 +948,6 @@ local function bindRemotes()
 				showToast(text:t(if Locale.Strings[key] then key else "ui.map.gostart.busy.body", State.language), true)
 			end
 		end)
-	end)
-	-- Mission terminée en jeu (MissionReady, serveur) : toast discret avec le titre de la mission, jamais bloquant.
-	task.spawn(function()
-		if not Names.MissionReady then
-			return
-		end
-		local ok, remote = pcall(Remotes.get, Names.MissionReady)
-		if ok then
-			local lastId, lastAt = "", -1e9
-			(remote :: RemoteEvent).OnClientEvent:Connect(function(raw: any)
-				local ready = StreakModel.normalizeReady(raw)
-				if not ready or not Locale.Strings[ready.titleKey] then
-					return -- charge illisible ou clé de titre inconnue : rien à afficher
-				end
-				if ready.id == lastId and os.clock() - lastAt < 3 then
-					return
-				end
-				lastId, lastAt = ready.id, os.clock()
-				showToast(text:t("ui.missions.ready.label", State.language, { title = text:t(ready.titleKey, State.language) }))
-			end)
-		end
 	end)
 	-- Succès débloqué (AchievementUnlocked, serveur) : toast discret avec le titre ; clés validées (motif + existence dans Locale).
 	task.spawn(function()

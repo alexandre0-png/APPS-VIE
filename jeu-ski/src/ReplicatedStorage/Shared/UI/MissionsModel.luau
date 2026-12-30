@@ -78,6 +78,38 @@ function MissionsModel.normalize(view: any)
 	return out
 end
 
+-- Paramètres d'un titre de mission : { distance = "2,2 km" }. La cible (studs, serveur) est convertie avec la MÊME échelle que le compteur
+-- et le récapitulatif (UI.Hud.StudToMeter), arrondie au dixième de km ; sous 1 km, en mètres. Les titres sans {distance} l'ignorent.
+function MissionsModel.titleParams(target: any, studToMeter: number, lang: string): { [string]: string }
+	local meters = if isFinite(target) and target > 0 then target * studToMeter else 0
+	if meters < 1000 then
+		return { distance = string.format("%d m", math.floor(meters + 0.5)) }
+	end
+	local tenths = math.floor(meters / 100 + 0.5)
+	local text = if tenths % 10 == 0 then string.format("%d", tenths // 10) else string.format("%d%s%d", tenths // 10, if lang == "en" then "." else ",", tenths % 10)
+	return { distance = text .. " km" }
+end
+
+-- Nombre de missions prêtes à réclamer (pastille du menu) d'une vue serveur ; 0 si illisible.
+function MissionsModel.readyCount(view: any): number
+	local n = 0
+	for _, list in MissionsModel.normalize(view).groups do
+		for _, m in list do
+			n += if m.ready then 1 else 0
+		end
+	end
+	return n
+end
+
+-- Événement MissionsSettled -> { when, granted } (granted : table brute, validée par RewardModel.gains) ou nil.
+function MissionsModel.normalizeSettled(payload: any)
+	if type(payload) ~= "table" or type(payload.granted) ~= "table" then
+		return nil
+	end
+	local when = if payload.when == "yesterday" or payload.when == "week" then payload.when else "past"
+	return { when = when, granted = payload.granted }
+end
+
 -- Récompenses affichables, dans un ordre fixe : { { key = "coins", amount = 120 }, ..., { key = "unlock" } }.
 function MissionsModel.rewardParts(reward)
 	local parts = {}

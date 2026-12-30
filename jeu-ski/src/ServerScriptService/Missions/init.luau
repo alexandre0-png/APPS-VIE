@@ -37,6 +37,83 @@ local function push(player: Player)
 	end
 end
 
+-- Identifiant de versement d'une mission : fondé sur la période où elle a été gagnée (jour ou semaine du tirage), identique pour une
+-- réclamation et pour le versement automatique de fin de période. Missions uniques (carrière, sponsors) : jour de la réclamation.
+local function txIdFor(player: Player, missionId: string, period: number?): string
+	return string.sub(string.format("mission:%s:%d:%d", missionId, period or math.floor(os.time() / 86400), player.UserId), 1, 64)
+end
+
+-- Entiers bornés d'une réponse d'Economy.grant, ajoutés à `into` (affichage).
+local function addGranted(into: { [string]: number }, granted: any)
+	for _, key in { "coins", "tokens", "xp", "reputation" } do
+		local n = granted and granted[key]
+		if type(n) == "number" and n == n and n > 0 then
+			into[key] = (into[key] or 0) + math.floor(math.min(n, 1e7))
+		end
+	end
+	return into
+end
+
+-- Déblocage et points de saison d'une mission versée (réclamation ou versement automatique : mêmes règles). `fresh` : faux si le
+-- versement avait déjà eu lieu (txId rejoué) ; les points de saison ne sont alors pas redonnés.
+local function afterPaid(player: Player, def, fresh: boolean)
+	if def.reward.unlock then
+		deps.playerData.update(player, "progression", function(section)
+			section.unlocks = section.unlocks or {}
+			section.unlocks[def.reward.unlock] = true
+		end)
+		Missions.deliverUnlocks(player)
+	end
+	if fresh and (def.kind == "daily" or def.kind == "weekly") then
+		deps.progression.seasonPoints(player, "mission_" .. def.kind)
+	end
+end
+
+-- Verse les missions terminées mais non réclamées d'une période écoulée. Même raison, mêmes plafonds et aucun multiplicateur, comme une
+-- réclamation. Une entrée n'est retirée qu'après un versement réussi (ou déjà fait : txId) et sans attente entre les deux : le profil
+-- sauvegardé contient soit la mission due, soit les pièces, jamais les deux ni aucune des deux. Échec : retenté à la prochaine lecture.
+local settling: { [Player]: boolean } = {}
+local function settleOwed(player: Player)
+	local section = deps.playerData.get(player, "progression")
+	local owed = section and section.missions and core:owedList(section.missions) or {}
+	if #owed == 0 or settling[player] then
+		return
+	end
+	settling[player] = true
+	local ok, err = pcall(function()
+		local before = deps.economy.getBalance(player) or { xp = 0, reputation = 0 }
+		local got: { [string]: number } = {}
+		local paid = {}
+		for _, e in owed do
+			-- « mission:late.<id> » : même règle « mission » ; l'interface montre un seul message (MissionsSettled) au lieu d'un gain par mission
+			local r = deps.economy.grant(player, "mission:late." .. e.id, e.amounts, { txId = txIdFor(player, e.id, e.period) })
+			if r.ok then
+				deps.playerData.update(player, "progression", function(sec)
+					sec.missions.owed[e.key] = nil
+				end)
+				if not r.duplicate then
+					addGranted(got, r.granted)
+					table.insert(paid, e)
+				end
+			end
+		end
+		if #paid == 0 then
+			return
+		end
+		if deps.router and player.Parent then
+			deps.router.fire(Names.MissionsSettled, player, { when = core:owedWhen(paid, os.time()), count = #paid, granted = got })
+		end
+		for _, e in paid do
+			afterPaid(player, core.byId[e.id], true)
+		end
+		deps.progression.afterExternalGrant(player, before)
+	end)
+	settling[player] = nil
+	if not ok then
+		warn("[Missions] versement des missions non réclamées : " .. tostring(err))
+	end
+end
+
 -- Événement serveur de gameplay ("race_finished", { place = 2, difficulty = "red" }...).
 -- À appeler uniquement depuis du code serveur, jamais depuis un gestionnaire de remote avec des données client.
 function Missions.report(player: Player, event: string, payload)
@@ -68,7 +145,9 @@ function Missions.report(player: Player, event: string, payload)
 		completed = core:onEvent(section.missions, event, payload or {})
 	end)
 	if ok then
+		settleOwed(player) -- minuit passé en jeu : missions d'hier terminées mais non réclamées
 		push(player)
+		local state = (deps.playerData.get(player, "progression") or {}).missions
 		-- Toast discret « mission terminée » : identifiant, clé de titre et récompense lus dans la config (serveur).
 		for _, id in completed do
 			local def = core.byId[id]
@@ -77,6 +156,7 @@ function Missions.report(player: Player, event: string, payload)
 					id = id,
 					kind = def.kind,
 					titleKey = def.titleKey,
+					target = state and core:targetFor(state, id) or nil, -- cible de CE joueur (texte « Parcourir N km »)
 					reward = table.clone(def.reward),
 				})
 			end
@@ -104,6 +184,7 @@ function Missions.view(player: Player)
 		section.missions = section.missions or core:newState()
 		core:refresh(section.missions, os.time(), contextFor(player, section))
 	end)
+	settleOwed(player)
 	local section = deps.playerData.get(player, "progression")
 	return { missions = core:view(section.missions), resets = core:resetTimes(os.time()) }
 end
@@ -115,9 +196,11 @@ function Missions.claim(player: Player, missionId: any): (boolean, string?, { [s
 		return false, "not_loaded"
 	end
 	local amounts
+	local period: number? = nil
 	local result, why = nil, nil
 	local ok = deps.playerData.update(player, "progression", function(section)
 		section.missions = section.missions or core:newState()
+		period = if type(missionId) == "string" then core:periodOf(section.missions, missionId) else nil
 		result, why = core:claim(section.missions, missionId, function(_reason, a)
 			amounts = a
 			return true
@@ -130,10 +213,9 @@ function Missions.claim(player: Player, missionId: any): (boolean, string?, { [s
 		return false, why
 	end
 	local def = core.byId[missionId]
-	local txId = string.format("mission:%s:%d:%d", missionId, math.floor(os.time() / 86400), player.UserId)
 	local before = deps.economy.getBalance(player) or { xp = 0, reputation = 0 }
 	-- reason = "mission:<id>" : ReasonTable.lookup retrouve la règle "mission" (hors plafonds journaliers)
-	local granted = deps.economy.grant(player, "mission:" .. missionId, amounts, { txId = string.sub(txId, 1, 64) })
+	local granted = deps.economy.grant(player, "mission:" .. missionId, amounts, { txId = txIdFor(player, missionId, period) })
 	if not granted.ok then
 		deps.playerData.update(player, "progression", function(section)
 			section.missions.claimed[missionId] = nil
@@ -141,26 +223,13 @@ function Missions.claim(player: Player, missionId: any): (boolean, string?, { [s
 		end)
 		return false, "grant_failed"
 	end
-	if def and def.reward.unlock then
-		deps.playerData.update(player, "progression", function(section)
-			section.unlocks = section.unlocks or {}
-			section.unlocks[def.reward.unlock] = true
-		end)
-		Missions.deliverUnlocks(player)
-	end
 	deps.progression.afterExternalGrant(player, before)
-	if def and not granted.duplicate and (def.kind == "daily" or def.kind == "weekly") then
-		deps.progression.seasonPoints(player, "mission_" .. def.kind)
+	if def then
+		afterPaid(player, def, not granted.duplicate)
 	end
 	push(player)
 	-- Montants réellement versés (pour l'animation de réclamation) : copie bornée de la réponse d'Economy.
-	local got = {}
-	for _, key in { "coins", "tokens", "xp", "reputation" } do
-		local n = granted.granted and granted.granted[key]
-		if type(n) == "number" and n == n and n > 0 then
-			got[key] = math.floor(math.min(n, 1e7))
-		end
-	end
+	local got = addGranted({}, granted.granted)
 	return true, nil, got
 end
 

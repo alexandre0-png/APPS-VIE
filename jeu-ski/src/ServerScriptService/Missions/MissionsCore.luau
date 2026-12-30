@@ -6,6 +6,10 @@
 -- État par joueur (à sauvegarder via PlayerData) :
 -- { dailyDay, weeklyWeek, active = { [id] = { step, progress } }, ready = { [id] = true }, claimed = { [id] = true } }
 -- `claimed` des missions quotidiennes/hebdomadaires est purgé au changement de jour/semaine ; career/sponsor restent.
+-- Missions terminées mais non réclamées à ce moment-là : passées dans `owed` (jamais effacées sans versement), puis versées par le
+-- service avec un identifiant fondé sur la période où elles ont été gagnées (le même que celui d'une réclamation : jamais deux fois).
+-- `targets` : cible propre au joueur fixée au tirage (débutant) ; absente = cible de la config. Ces deux champs manquent aux anciennes
+-- sauvegardes : absents = vides.
 
 export type State = {
 	dailyDay: number,
@@ -14,6 +18,8 @@ export type State = {
 	ready: { [string]: boolean },
 	claimed: { [string]: boolean },
 	done: { [string]: boolean }, -- historique permanent des missions terminées (conditions missionDone)
+	owed: { [string]: { id: string, period: number } }?, -- terminées, non réclamées, période écoulée : à verser
+	targets: { [string]: number }?, -- cible fixée au tirage pour ce joueur
 }
 export type Context = {
 	level: number,
@@ -22,8 +28,14 @@ export type Context = {
 	reputationTierRank: number,
 }
 
+-- Une entrée due, prête à verser (montants lus dans la config).
+export type OwedEntry = { key: string, id: string, kind: string, period: number, amounts: { [string]: number } }
+
 local Service = {}
 Service.__index = Service
+
+-- Garde-fou de taille de sauvegarde : versements en attente gardés (un versement refusé, solde plein par exemple, est retenté).
+Service.MaxOwed = 30
 
 -- cfg = { Missions, Economy, Progression } (modules de Config)
 function Service.new(cfg: any)
@@ -37,7 +49,7 @@ function Service.new(cfg: any)
 end
 
 function Service.newState(_self: any): State
-	return { dailyDay = -1, weeklyWeek = -1, active = {}, ready = {}, claimed = {}, done = {} }
+	return { dailyDay = -1, weeklyWeek = -1, active = {}, ready = {}, claimed = {}, done = {}, owed = {}, targets = {} }
 end
 
 local function tierRank(cfg: any, id: string): number
@@ -85,6 +97,71 @@ local function activate(state: State, id: string)
 	end
 end
 
+-- Tirage d'une mission quotidienne ou hebdomadaire. Débutant (`beginner` dans la config) : cible plus courte, fixée pour toute la
+-- période ; monter de niveau dans la journée ne la rallonge pas.
+local function begin(state: State, m: any, ctx: Context)
+	state.active[m.id] = { step = 1, progress = 0 }
+	local b = m.beginner
+	if b and ctx.level < b.belowLevel then
+		state.targets = state.targets or {}
+		(state.targets :: any)[m.id] = b.target
+	end
+end
+
+-- Cible d'une étape pour ce joueur : celle fixée au tirage si elle est valide (jamais au-dessus de la config), sinon celle de la config.
+local function targetOf(state: State, m: any, step: any): number
+	local own = m.beginner and state.targets and state.targets[m.id]
+	if type(own) == "number" and own == own and own > 0 and own < step.target then
+		return own
+	end
+	return step.target
+end
+
+function Service.targetFor(self: any, state: State, id: string): number?
+	local m = self.byId[id]
+	return m and targetOf(state, m, m.steps[#m.steps]) or nil
+end
+
+local function amountsOf(m: any): { [string]: number }
+	local amounts: { [string]: number } = {}
+	for _, key in { "coins", "tokens", "xp", "reputation" } do
+		if m.reward[key] and m.reward[key] > 0 then
+			amounts[key] = m.reward[key]
+		end
+	end
+	return amounts
+end
+
+-- Fin de période : les missions prêtes de `list` deviennent dues, puis tout l'état de la période est effacé.
+local function closePeriod(state: State, list: { any }, period: any)
+	local owed = state.owed or {}
+	state.owed = owed
+	local p = if type(period) == "number" and period == period then period else 0
+	for _, m in list do
+		if state.ready[m.id] and not state.claimed[m.id] then
+			owed[string.format("%s:%d", m.id, p)] = { id = m.id, period = p }
+		end
+		state.active[m.id], state.ready[m.id], state.claimed[m.id] = nil, nil, nil
+		if state.targets then
+			state.targets[m.id] = nil
+		end
+	end
+	-- borne : les plus anciennes d'abord
+	local keys = {}
+	for key in owed do
+		table.insert(keys, key)
+	end
+	if #keys > Service.MaxOwed then
+		table.sort(keys, function(a, b)
+			local pa, pb = tonumber(owed[a].period) or 0, tonumber(owed[b].period) or 0
+			return if pa ~= pb then pa < pb else a < b
+		end)
+		for i = 1, #keys - Service.MaxOwed do
+			owed[keys[i]] = nil
+		end
+	end
+end
+
 -- Semaine d'index `week` = lundi 00:00 UTC au lundi suivant (jour 0 = jeudi 1970-01-01), comme la course hebdomadaire.
 local function weekOf(day: number): number
 	return math.floor((day + 3) / 7)
@@ -108,6 +185,11 @@ local function dropUnknown(self: any, state: State): (number, number)
 			end
 		end
 	end
+	for id in state.targets or {} do
+		if not self.byId[id] then
+			(state.targets :: any)[id] = nil
+		end
+	end
 	return daily, weekly
 end
 
@@ -124,12 +206,10 @@ function Service.refresh(self: any, state: State, nowUnix: number, ctx: Context)
 		return meetsRequires(self, state, m, ctx)
 	end
 	if day ~= state.dailyDay then
-		for _, m in self.cfg.Missions.Daily do
-			state.active[m.id], state.ready[m.id], state.claimed[m.id] = nil, nil, nil
-		end
+		closePeriod(state, self.cfg.Missions.Daily, state.dailyDay)
 		state.dailyDay = day
 		for _, m in self.cfg.Missions.pickDaily(day, accept) do
-			state.active[m.id] = { step = 1, progress = 0 }
+			begin(state, m, ctx)
 		end
 	elseif staleDaily > 0 then
 		-- mission du jour disparue en cours de journée : seul son créneau resté vide est rempli
@@ -141,18 +221,16 @@ function Service.refresh(self: any, state: State, nowUnix: number, ctx: Context)
 		end
 		for _, m in self.cfg.Missions.pickDaily(day, accept) do
 			if not used[m.slot] then
-				state.active[m.id] = { step = 1, progress = 0 }
+				begin(state, m, ctx)
 			end
 		end
 	end
 	local count = self.cfg.Economy.WeeklyMissionCount
 	if week ~= state.weeklyWeek then
-		for _, m in self.cfg.Missions.Weekly do
-			state.active[m.id], state.ready[m.id], state.claimed[m.id] = nil, nil, nil
-		end
+		closePeriod(state, self.cfg.Missions.Weekly, state.weeklyWeek)
 		state.weeklyWeek = week
 		for _, m in self.cfg.Missions.pickWeekly(week, count, accept) do
-			state.active[m.id] = { step = 1, progress = 0 }
+			begin(state, m, ctx)
 		end
 	elseif staleWeekly > 0 then
 		local have = 0
@@ -163,7 +241,7 @@ function Service.refresh(self: any, state: State, nowUnix: number, ctx: Context)
 		end
 		for _, m in self.cfg.Missions.pickWeekly(week, count, accept) do
 			if staleWeekly > 0 and have < count and not present(state, m.id) then
-				state.active[m.id] = { step = 1, progress = 0 }
+				begin(state, m, ctx)
 				have += 1
 				staleWeekly -= 1
 			end
@@ -252,7 +330,7 @@ function Service.onEvent(self: any, state: State, event: string, payload: { [str
 				inc = if type(v) == "number" and v > 0 and v < 1e7 then v else 0
 			end
 			st.progress += inc
-			if st.progress >= step.target then
+			if st.progress >= targetOf(state, m, step) then
 				if st.step >= #m.steps then
 					state.active[id] = nil
 					state.ready[id] = true
@@ -288,20 +366,50 @@ function Service.claim(self: any, state: State, id: any, grant: (string, { [stri
 	end
 	state.claimed[id] = true -- marqué avant le versement : jamais de double paiement même si grant lève une erreur
 	state.ready[id] = nil
-	local r = m.reward
-	local amounts: { [string]: number } = {}
-	for _, key in { "coins", "tokens", "xp", "reputation" } do
-		if r[key] and r[key] > 0 then
-			amounts[key] = r[key]
-		end
-	end
-	local ok = pcall(grant, "mission:" .. id, amounts)
+	local ok = pcall(grant, "mission:" .. id, amountsOf(m))
 	if not ok then
 		state.claimed[id] = nil
 		state.ready[id] = true
 		return false, "grant_failed"
 	end
 	return true, nil
+end
+
+-- Période où la mission a été gagnée : jour UTC (quotidienne) ou semaine (hebdomadaire) du tirage ; nil pour les missions uniques.
+function Service.periodOf(self: any, state: State, id: string): number?
+	local m = self.byId[id]
+	if m and m.kind == "daily" then
+		return state.dailyDay
+	elseif m and m.kind == "weekly" then
+		return state.weeklyWeek
+	end
+	return nil
+end
+
+-- Versements dus, triés (période puis identifiant). Une entrée illisible ou une mission disparue de la config est ignorée.
+function Service.owedList(self: any, state: State): { OwedEntry }
+	local out: { OwedEntry } = {}
+	for key, e in state.owed or {} do
+		local m = type(e) == "table" and self.byId[e.id]
+		if m and type(e.period) == "number" and e.period == e.period then
+			table.insert(out, { key = key, id = e.id, kind = m.kind, period = e.period, amounts = amountsOf(m) })
+		end
+	end
+	table.sort(out, function(a, b)
+		return if a.period ~= b.period then a.period < b.period else a.id < b.id
+	end)
+	return out
+end
+
+-- Dates des versements dus, pour le message : "yesterday" (tout vient d'hier), "week" (semaine passée), "past" (plus ancien ou mêlé).
+function Service.owedWhen(_self: any, entries: { OwedEntry }, nowUnix: number): string
+	local day = math.floor(nowUnix / 86400)
+	local yesterday, week = true, true
+	for _, e in entries do
+		yesterday = yesterday and e.kind == "daily" and e.period == day - 1
+		week = week and e.kind == "weekly" and e.period == weekOf(day) - 1
+	end
+	return if yesterday then "yesterday" elseif week then "week" else "past"
 end
 
 -- Vue pour l'interface : données d'affichage seulement (titre = clé Locale, récompense lue dans la config).
@@ -330,7 +438,7 @@ function Service.view(self: any, state: State): { ViewEntry }
 		if not m then
 			return
 		end
-		local cur = m.steps[math.min(step, #m.steps)]
+		local target = targetOf(state, m, m.steps[math.min(step, #m.steps)])
 		table.insert(out, {
 			id = id,
 			kind = m.kind,
@@ -340,8 +448,8 @@ function Service.view(self: any, state: State): { ViewEntry }
 			status = status,
 			step = step,
 			steps = #m.steps,
-			progress = math.min(progress, cur.target),
-			target = cur.target,
+			progress = math.min(progress, target),
+			target = target,
 			reward = table.clone(m.reward),
 			estimatedMinutes = m.estimatedMinutes,
 		})
@@ -352,7 +460,7 @@ function Service.view(self: any, state: State): { ViewEntry }
 	for id in state.ready do
 		local m = self.byId[id]
 		if m then
-			entry(id, "ready", #m.steps, m.steps[#m.steps].target)
+			entry(id, "ready", #m.steps, math.huge)
 		end
 	end
 	table.sort(out, function(a, b)

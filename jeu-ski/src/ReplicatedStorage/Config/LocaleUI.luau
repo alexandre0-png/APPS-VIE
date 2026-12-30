@@ -467,11 +467,11 @@ k(
 k("mission.daily.freestyle_score.title", "Marquer en freestyle", "Score in freestyle", "Puntúa en freestyle", "Im Freestyle punkten", "Pontua em freestyle", "Fai punti nel freestyle")
 k("mission.daily.tricks_10.title", "Réussir 10 figures", "Land 10 tricks", "Realiza 10 trucos", "10 Tricks landen", "Faz 10 manobras", "Esegui 10 figure")
 k("mission.daily.lifts_5.title", "Prendre 5 remontées", "Ride 5 lifts", "Usa 5 remontes", "5 Lifte nehmen", "Usa 5 remontes", "Prendi 5 impianti")
-k("mission.daily.distance_8km.title", "Parcourir 8 km", "Ride 8 km", "Recorre 8 km", "8 km zurücklegen", "Percorre 8 km", "Percorri 8 km")
+k("mission.daily.distance_8km.title", "Parcourir {distance}", "Ride {distance}", "Recorre {distance}", "{distance} zurücklegen", "Percorre {distance}", "Percorri {distance}")
 k("mission.weekly.races_15.title", "Terminer 15 courses", "Finish 15 races", "Termina 15 carreras", "15 Rennen beenden", "Termina 15 corridas", "Termina 15 gare")
 k("mission.weekly.podiums_5.title", "5 podiums ou argents solo", "5 podiums or solo silvers", "5 podios o platas solo", "5x Podium o. Solo-Silber", "5 pódios ou pratas solo", "5 podi o argenti solo")
 k("mission.weekly.tricks_100.title", "Réussir 100 figures", "Land 100 tricks", "Realiza 100 trucos", "100 Tricks landen", "Faz 100 manobras", "Esegui 100 figure")
-k("mission.weekly.distance_20km.title", "Parcourir 20 km", "Ride 20 km", "Recorre 20 km", "20 km zurücklegen", "Percorre 20 km", "Percorri 20 km")
+k("mission.weekly.distance_20km.title", "Parcourir {distance}", "Ride {distance}", "Recorre {distance}", "{distance} zurücklegen", "Percorre {distance}", "Percorri {distance}")
 k("mission.weekly.lifts_25.title", "Prendre 25 remontées", "Ride 25 lifts", "Toma 25 remontes", "25 Lifte nehmen", "Apanha 25 telecadeiras", "Prendi 25 impianti")
 k("mission.weekly.freestyle_5.title", "5 sessions freestyle", "5 freestyle sessions", "5 sesiones freestyle", "5 Freestyle-Runs", "5 sessões freestyle", "5 sessioni freestyle")
 k("mission.career.first_win.title", "Victoire ou or en solo", "Win or solo gold", "Victoria u oro solo", "Sieg oder Solo-Gold", "Vitória ou ouro a solo", "Vittoria o oro in solo")
@@ -1366,13 +1366,57 @@ k(
 	"In attesa: {count}/{min} giocatori"
 )
 k(
-	"ui.daily.ready.label",
-	"Récompense du jour : +{n} pièces",
-	"Daily reward: +{n} coins",
-	"Recompensa diaria: +{n} monedas",
-	"Tagesbelohnung: +{n} Münzen",
-	"Recompensa diária: +{n} moedas",
-	"Premio del giorno: +{n} monete"
+	"ui.daily.ready.body",
+	"Récompense du jour à récupérer : {n} pièces (menu, Missions)",
+	"Daily reward to collect: {n} coins (menu, Missions)",
+	"Recompensa diaria por recoger: {n} monedas (menú, Misiones)",
+	"Tagesbelohnung zum Abholen: {n} Münzen (Menü, Missionen)",
+	"Recompensa diária por recolher: {n} moedas (menu, Missões)",
+	"Premio del giorno da ritirare: {n} monete (menu, Missioni)"
+)
+-- Licences qui viennent de s'ouvrir (annonce après un gain de niveau). « pro » n'ouvre aucun contenu : pas de texte, donc pas d'annonce.
+k("ui.progress.open_park.label", "Snowpark ouvert !", "Snowpark open!", "¡Snowpark abierto!", "Snowpark offen!", "Snowpark aberto!", "Snowpark aperto!")
+k("ui.progress.open_blue.label", "Pistes bleues ouvertes !", "Blue slopes open!", "¡Pistas azules abiertas!", "Blaue Pisten offen!", "Pistas azuis abertas!", "Piste blu aperte!")
+k("ui.progress.open_night.label", "Pistes de nuit ouvertes !", "Night slopes open!", "¡Pistas nocturnas abiertas!", "Nachtpisten offen!", "Pistas noturnas abertas!", "Piste notturne aperte!")
+k("ui.progress.open_red.label", "Pistes rouges ouvertes !", "Red slopes open!", "¡Pistas rojas abiertas!", "Rote Pisten offen!", "Pistas vermelhas abertas!", "Piste rosse aperte!")
+k("ui.progress.open_black.label", "Pistes noires ouvertes !", "Black slopes open!", "¡Pistas negras abiertas!", "Schwarze Pisten offen!", "Pistas pretas abertas!", "Piste nere aperte!")
+k("ui.progress.open_freeride.label", "Freeride ouvert !", "Freeride open!", "¡Freeride abierto!", "Freeride offen!", "Freeride aberto!", "Freeride aperto!")
+-- Missions terminées d'une période écoulée, versées par le serveur ({gains} = « +900 Pièces  ·  +3 Jetons  ·  +530 XP »).
+k(
+	"ui.missions.late_yesterday.body",
+	"Récompenses d'hier : {gains}",
+	"Yesterday's rewards: {gains}",
+	"Recompensas de ayer: {gains}",
+	"Belohnungen von gestern: {gains}",
+	"Recompensas de ontem: {gains}",
+	"Ricompense di ieri: {gains}"
+)
+k(
+	"ui.missions.late_week.body",
+	"Récompenses de la semaine passée : {gains}",
+	"Last week's rewards: {gains}",
+	"Recompensas de la semana pasada: {gains}",
+	"Belohnungen der letzten Woche: {gains}",
+	"Recompensas da semana passada: {gains}",
+	"Ricompense della settimana scorsa: {gains}"
+)
+k(
+	"ui.missions.late_past.body",
+	"Missions terminées, récompenses versées : {gains}",
+	"Completed missions, rewards paid: {gains}",
+	"Misiones completadas, recompensas pagadas: {gains}",
+	"Erledigte Missionen, Belohnungen gutgeschrieben: {gains}",
+	"Missões concluídas, recompensas pagas: {gains}",
+	"Missioni completate, ricompense versate: {gains}"
+)
+k(
+	"ui.missions.ready_many.body",
+	"{n} missions terminées : à récupérer",
+	"{n} missions complete: ready to collect",
+	"{n} misiones completadas: por recoger",
+	"{n} Missionen geschafft: abholbereit",
+	"{n} missões concluídas: por recolher",
+	"{n} missioni completate: da ritirare"
 )
 k("ui.goal.next.label", "Encore {n} XP : {name}", "{n} XP to go: {name}", "Faltan {n} XP: {name}", "Noch {n} XP: {name}", "Faltam {n} XP: {name}", "Ancora {n} XP: {name}")
 -- Glisse (session Glisse) : HUD de glisse, retour au départ, aide des commandes --------------------------------------

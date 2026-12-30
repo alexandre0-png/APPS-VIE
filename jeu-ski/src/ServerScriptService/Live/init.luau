@@ -438,6 +438,7 @@ function Live.claim(player: Player, kind: any): (boolean, string?, any?)
 	end
 	local reward = Economy.LiveRewards[rewardKey]
 	local reason = if kind == "daily" then "live_daily" else "live_weekly"
+	local before = deps.economy.getBalance and deps.economy.getBalance(player)
 	local granted = deps.economy.grant(player, reason, { coins = reward.coins, xp = reward.xp }, { txId = txId })
 	if not granted.ok then
 		return false, "grant_failed"
@@ -447,6 +448,9 @@ function Live.claim(player: Player, kind: any): (boolean, string?, any?)
 		LiveCore.sync(state, daily, weekly)
 		LiveCore.markClaimed(kind, state)
 	end)
+	if before and not granted.duplicate and deps.progression then
+		deps.progression.afterExternalGrant(player, before) -- cette récompense contient de l'XP : niveau et licence annoncés
+	end
 	return true, nil, { coins = reward.coins, xp = reward.xp }
 end
 

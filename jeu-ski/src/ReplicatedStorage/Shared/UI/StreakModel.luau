@@ -138,7 +138,7 @@ function StreakModel.normalizeClaimed(payload: any)
 	}
 end
 
--- Événement MissionReady -> { id, titleKey } ou nil (clé de titre : chaîne courte seulement ; l'existence de la clé est
+-- Événement MissionReady -> { id, titleKey, target? } ou nil (clé de titre : chaîne courte seulement ; l'existence de la clé est
 -- vérifiée par l'appelant, qui connaît Locale).
 function StreakModel.normalizeReady(payload: any)
 	if type(payload) ~= "table" or type(payload.id) ~= "string" or #payload.id == 0 or #payload.id > 64 then
@@ -147,7 +147,7 @@ function StreakModel.normalizeReady(payload: any)
 	if type(payload.titleKey) ~= "string" or #payload.titleKey == 0 or #payload.titleKey > 96 or string.match(payload.titleKey, "^mission%.[%w_%.]+%.title$") == nil then
 		return nil
 	end
-	return { id = payload.id, titleKey = payload.titleKey }
+	return { id = payload.id, titleKey = payload.titleKey, target = if isFinite(payload.target) and payload.target > 0 then payload.target else nil }
 end
 
 return StreakModel

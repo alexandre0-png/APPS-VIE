@@ -130,6 +130,8 @@ function DescentModel.messages(view)
 	elseif view.reason == "cooldown" then
 		-- délai entre deux primes : état normal, sans son ni couleur d'erreur
 		table.insert(out, { key = if view.counted then "descent.result.counted" else "descent.result.cooldown", params = { s = view.cooldownSec } })
+	elseif view.reason == "too_short" then
+		table.insert(out, { key = "descent.result.too_short" }) -- information, pas une faute : ni son ni couleur d'erreur
 	elseif view.reason then
 		table.insert(out, { key = "descent.result." .. view.reason, sound = "ui_erreur" })
 	end

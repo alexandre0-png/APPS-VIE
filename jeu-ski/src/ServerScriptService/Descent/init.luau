@@ -62,7 +62,7 @@ local function onDescent(player: Player, summary, req)
 	local track = type(summary) == "table" and Tracks.get(summary.trackId) or nil
 	if not req or not track then
 		-- Non récompensable (délai entre deux descentes, durée sous le seuil...) : le joueur en est informé.
-		notify(player, DescentRewards.result(summary, nil, nil))
+		notify(player, DescentRewards.result(summary, nil, nil, DescentConfig.TooShortNotice))
 		if track and summary.countable == true then
 			countDescent(player, summary, track) -- valide mais non payée (délai) : comptée quand même
 		end
@@ -74,7 +74,7 @@ local function onDescent(player: Player, summary, req)
 	local improved = summary.valid == true and summary.completed == true and deps.progression.isRecord(player, key, summary.durationSec, DescentConfig.MinImprovementSeconds)
 	local job = DescentRewards.prepare(summary, req, track, improved)
 	if not job then
-		notify(player, DescentRewards.result(summary, nil, nil))
+		notify(player, DescentRewards.result(summary, nil, nil, DescentConfig.TooShortNotice))
 		return
 	end
 	local res = deps.progression.reportActivity(player, job.req)

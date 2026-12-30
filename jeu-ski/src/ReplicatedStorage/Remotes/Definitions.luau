@@ -22,7 +22,7 @@ local Names = {
 	Notify = "Notify", -- (localeKey) message système
 	DescentResult = "DescentResult", -- (résultat) fin de descente libre ou découverte de point d'intérêt : gains, record, délai, raison ; counted = descente valide non payée (délai) mais comptée pour les missions
 	MissionsUpdated = "MissionsUpdated", -- (vue des missions) progression ou nouvelles missions (Économie)
-	ProgressionChanged = "ProgressionChanged", -- (résumé { level, rank, reputation, levelsGained, ranksReached }) (Économie)
+	ProgressionChanged = "ProgressionChanged", -- (résumé { level, rank, reputation, levelsGained, ranksReached, newLicenses }) (Économie)
 	InventoryChanged = "InventoryChanged", -- (inventory, equipped) après achat/équipement (session Boutique)
 	PurchaseResult = "PurchaseResult", -- (kind "gamepass"|"product", key, status "cancelled"|"pending"|"granted"|"failed", itemIds) achat Robux
 	SeasonChanged = "SeasonChanged", -- (aperçu du Season Pass) points, premium ou récompense récupérée
@@ -49,6 +49,7 @@ local Names = {
 	RequestMissions = "RequestMissions", -- Function () -> vue des missions
 	MissionClaimed = "MissionClaimed", -- (résultat) s2c : réponse à ClaimMission avec les montants réellement versés
 	MissionReady = "MissionReady", -- (mission) s2c : une mission vient d'être terminée (toast discret, jamais bloquant)
+	MissionsSettled = "MissionsSettled", -- s2c { when = "yesterday"|"week"|"past", count, granted } : missions terminées d'une période écoulée, versées automatiquement (un seul message)
 	RequestStreak = "RequestStreak", -- Function () -> série de connexion { count, claimedToday, rewards, next... }
 	RequestLive = "RequestLive", -- Function () -> { now, xpWeekend, daily, weekly } : événements en direct (lecture seule)
 	ClaimLive = "ClaimLive", -- Function ("daily" | "weekly" | "rank") -> { ok, reason, granted } : réclamation une fois par jour / semaine / semaine écoulée (rang)
@@ -115,6 +116,7 @@ local Definitions = {
 		args = { { type = "string", maxLen = 64 } },
 	},
 	[Names.MissionReady] = { kind = "Event", direction = "s2c" },
+	[Names.MissionsSettled] = { kind = "Event", direction = "s2c" },
 	[Names.MissionClaimed] = { kind = "Event", direction = "s2c" },
 	[Names.RequestStreak] = { kind = "Function", direction = "c2s", rate = { max = 5, per = 10 }, args = {} },
 	[Names.RequestLive] = { kind = "Function", direction = "c2s", rate = { max = 6, per = 30 }, args = {} },

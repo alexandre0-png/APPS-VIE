@@ -90,6 +90,21 @@ local function withLock(player: Player, fn)
 	return table.unpack(packed, 2, packed.n)
 end
 
+-- Licences ouvertes entre deux totaux d'XP, de la plus basse à la plus haute.
+local function licensesOpened(xpBefore: number, xpAfter: number): { string }
+	local from, to = ProgressionConfig.levelFromXp(xpBefore), ProgressionConfig.levelFromXp(xpAfter)
+	local out = {}
+	for id, lic in ProgressionConfig.Licenses do
+		if lic.minLevel > from and lic.minLevel <= to then
+			table.insert(out, id)
+		end
+	end
+	table.sort(out, function(a, b)
+		return ProgressionConfig.Licenses[a].minLevel < ProgressionConfig.Licenses[b].minLevel
+	end)
+	return out
+end
+
 -- Annonce niveaux, rangs et paliers de réputation ; verse les jalons de maîtrise ; alimente les missions de carrière.
 -- before = wallet avant le versement. discipline/xpGain servent à la maîtrise.
 local function finish(player: Player, discipline: string?, before, xpGain: number)
@@ -127,6 +142,7 @@ local function finish(player: Player, discipline: string?, before, xpGain: numbe
 			reputation = after.reputation or 0,
 			levelsGained = events.levelsGained,
 			ranksReached = events.ranksReached,
+			newLicenses = licensesOpened(before.xp or 0, after.xp or 0), -- pistes et snowpark qui viennent de s'ouvrir (annonce)
 		})
 	end
 	if deps.missions then
@@ -299,12 +315,16 @@ function Progression.markVisited(player: Player, poiId: string)
 end
 
 function Progression.finishTutorial(player: Player)
+	local before = walletOf(player)
 	local r = Progression.completeTutorial(player)
 	if r.ok then
 		deps.playerData.update(player, "progression", function(s)
 			s.tutorialRewarded = true
 			s.tutorialPending = nil
 		end)
+		if not r.duplicate then
+			finish(player, nil, before, 0) -- la prime contient de l'XP : niveau, rang et licence gagnés sont annoncés comme les autres
+		end
 	end
 end
 
@@ -393,11 +413,7 @@ function Progression.progressView(player: Player, before, events)
 		local levelBefore, intoBefore = ProgressionConfig.levelFromXp(before.xp or 0)
 		view.levelBefore = levelBefore
 		view.xpIntoLevelBefore = intoBefore
-		for id, lic in ProgressionConfig.Licenses do
-			if lic.minLevel > levelBefore and lic.minLevel <= level then
-				table.insert(view.newLicenses, id)
-			end
-		end
+		view.newLicenses = licensesOpened(before.xp or 0, xp)
 		table.sort(view.newLicenses)
 	end
 	if events then

@@ -60,7 +60,7 @@ Le socle (`claude/ski-integration`) applique les plafonds journaliers (souple pa
 - `Payout` (pur) : anti-répétition par contenu, premières fois, exploration unique, durée minimale, jetons et réputation selon le résultat.
 - `Progression` : `reportActivity`, `completeTutorial`, `summary`, `hasLicense` (niveau dérivé de `wallet.xp`, réputation = `wallet.reputation`).
 - `Missions` : `report`, `view`, `claim`, remotes `ClaimMission` et `RequestMissions` ; versement par `Economy.grant("mission:<id>")` idempotent.
-Interfaces détaillées : `docs/INTERFACES.md`. Limites : missions prêtes non réclamées perdues au changement de jour ; aucune UI ; glue Roblox non testée en Studio.
+Interfaces détaillées : `docs/INTERFACES.md`. Missions prêtes non réclamées : versées automatiquement au changement de jour ou de semaine, une seule fois (`docs/INTERFACES.md`, « Récompenses jamais perdues »). Limites : aucune UI ; glue Roblox non testée en Studio.
 
 ## 8. Reprise 2e vague : accès aux pistes, sponsors, saisons, événements
 - Accès : `Progression/Access` (pur) + `Config/Progression.TrackLicense` et `Sectors`. Une piste exige la licence de sa couleur, la licence `night` si `night = true` et le niveau de son secteur ; niveau seul, aucun achat. Secteurs : débutant 1, parc 3, Mélèzes 5, Aiguille 22, Face Est 28 (le champ `sector` des pistes doit utiliser ces identifiants : `debutant`, `melezes`, `park`, `aiguille`, `face_est`).
