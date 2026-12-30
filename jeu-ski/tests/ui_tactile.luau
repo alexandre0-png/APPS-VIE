@@ -166,6 +166,56 @@ for _, case in { { lang = "fr", scale = 1 }, { lang = "de", scale = 1.3 } } do
 	end
 end
 
+-- Première connexion : la carte du tutoriel ne recouvre aucun bouton du HUD de glisse, ni Menu, ni le guide, à chacune de ses étapes.
+for i, phone in B.PHONES do
+	for _, mode in { { "fr", 1 }, { "de", 1.3 } } do
+		H.test(("%s %s ×%.1f : tutoriel sans recouvrement, boutons et textes entiers"):format(phone.name, mode[1], mode[2]), function()
+			local pl = B.phone(ctx, 2650 + i * 10 + mode[2] * 10, phone)
+			assert(B.ready(ctx, pl), "interface non construite")
+			setUp(pl, mode[1], mode[2])
+			B.close(ctx, pl)
+			ctx:run(1)
+			local gui = I.FindFirstChild(ctx:gui(pl), "SkiTutorial")
+			local others = {}
+			for _, name in { "Discipline", "Saut", "Figure", "Grab", "Recommencer", "Chausser" } do
+				table.insert(others, find(pl, name, I.FindFirstChild(ctx:gui(pl), "GlisseHud")))
+			end
+			table.insert(others, find(pl, "OpenMenu", ctx:gui(pl)))
+			for _, name in { "TopLeft", "Speed" } do
+				table.insert(others, find(pl, name, I.FindFirstChild(ctx:gui(pl), "SkiHud")))
+			end
+			local function step(tag: string)
+				local card = find(pl, "Card", gui)
+				for _, o in others do
+					if E.Layout.shown(o) then
+						disjoint(tag, { card, o })
+					end
+				end
+				local list = {}
+				for _, name in { "Start", "Next", "Discipline_ski", "Discipline_snowboard", "SkipAll" } do
+					local b = ctx:findGui(pl, name, gui)
+					if b and E.Layout.shown(b) then
+						target(tag .. " " .. name, b)
+						table.insert(list, b)
+					end
+				end
+				disjoint(tag, list)
+				H.eq(table.concat(B.clippedTexts(gui), " ; "), "", tag .. " textes coupés")
+			end
+			step("proposition")
+			J.press(ctx, pl, find(pl, "Start", gui))
+			ctx:run(1)
+			step("étape 1")
+			J.press(ctx, pl, find(pl, "Next", gui))
+			ctx:run(1)
+			step("discipline")
+			J.press(ctx, pl, find(pl, "Discipline_ski", gui))
+			ctx:run(2)
+			step("étape 3")
+		end)
+	end
+end
+
 H.test("390x844 (portrait) de ×1.3 : les 10 écrans et le HUD, cibles atteignables ; carte empilée, « Aller au départ » sans défiler", function()
 	local pl = B.phone(ctx, 2610, B.PORTRAIT)
 	assert(B.ready(ctx, pl), "interface non construite")

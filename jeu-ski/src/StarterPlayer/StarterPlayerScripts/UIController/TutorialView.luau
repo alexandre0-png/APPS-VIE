@@ -12,7 +12,26 @@ local State = require(script.Parent:WaitForChild("State"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 local W = require(script.Parent:WaitForChild("Widgets"))
 
+local GlisseModules = ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Glisse")
+local HudLayout = require(GlisseModules:WaitForChild("GlisseHudLayout")) :: any
+local GlisseConfig = require(GlisseModules:WaitForChild("GlisseConfig")) :: any
+
 local TutorialView = {}
+
+-- Téléphone couché : la carte centrale recouvrait « Recommencer », « Chausser » et le bouton de discipline. Bande libre entre le guide
+-- (boussole) et la rangée d'actions de Glisse, à droite du chrono, à gauche des boutons Menu / Quitter. nil si l'écran n'est pas dans ce cas.
+local function lowBand(ctx, w: number, h: number, topRight: number?): { x: number, y: number, w: number, h: number }?
+	local L = HudLayout.compute(GlisseConfig, w, h, topRight, { touch = true })
+	if not L.panel.row then
+		return nil
+	end
+	local gap = 6
+	local x = ctx.px(10) + ctx.px(210) + gap -- marge puis carte Discipline / chrono du HUD
+	local right = w - ctx.size(150) - ctx.px(10) - gap -- largeur des boutons Menu / Quitter
+	local bottom = math.min(L.panel.y, L.disc.y, L.grab.y) - gap
+	local top = ctx.px(48)
+	return { x = x, y = top, w = right - x, h = bottom - top }
+end
 
 -- tutorial : modèle (Shared/UI/Tutorial) ; env : { chooseDiscipline(d) }
 function TutorialView.build(ctx, tutorial, env)
@@ -101,6 +120,70 @@ function TutorialView.build(ctx, tutorial, env)
 		name = "SkipHint",
 	})
 
+	-- Présentation « bande basse » : textes à gauche, boutons à droite ; la progression passe dans le titre.
+	local low = nil
+	local texts: Frame? = nil
+	local function buttonsWidth(): number
+		return if buttons:FindFirstChild("Discipline_ski") then 212 else 140
+	end
+	local function applyLow()
+		if not low or not texts then
+			return
+		end
+		local bw = buttonsWidth()
+		card.AnchorPoint = Vector2.zero
+		card.Position = UDim2.fromOffset(low.x, low.y)
+		card.Size = UDim2.fromOffset(low.w, low.h)
+		progress.Visible = false
+		bar.Visible = false
+		texts.Size = UDim2.new(1, -bw - 8, 1, 0)
+		buttons.Size = UDim2.new(0, bw, 1, 0)
+		title.Size = UDim2.new(1, 0, 0, 22)
+		hint.Size = UDim2.new(1, 0, 0, 17)
+		-- boutons empilés au centre de la colonne ; les deux disciplines partagent la première ligne
+		local list = {}
+		for _, child in buttons:GetChildren() do
+			if child:IsA("GuiObject") then
+				table.insert(list, child)
+			end
+		end
+		table.sort(list, function(a, b)
+			return a.LayoutOrder < b.LayoutOrder
+		end)
+		local pair = buttons:FindFirstChild("Discipline_ski") ~= nil
+		local rows = #list - (if pair then 1 else 0)
+		for i, b in list do
+			local row = if pair then math.max(0, i - 2) else i - 1
+			b.Position = UDim2.new(if pair and i == 2 then 0.5 else 0, if pair and i == 2 then 2 else 0, 0.5, row * 48 - rows * 24 + 2)
+		end
+		body.Size = UDim2.new(1, 0, 1, -22 - 2 - (if hint.Visible then 19 else 0))
+	end
+	local function measure()
+		local size = gui.AbsoluteSize
+		if not touch or size.X < 100 or size.Y < 100 or size.X <= size.Y then
+			return
+		end
+		low = lowBand(ctx, size.X, size.Y, Players.LocalPlayer:GetAttribute("Ski_TopRightInset"))
+		if low and not texts then
+			local column = W.frame(panelBody, { Name = "Texts", LayoutOrder = 1 })
+			W.list(column, true, 2)
+			for _, label in { title, body, hint } do
+				label.Parent = column
+			end
+			local row = panelBody:FindFirstChildOfClass("UIListLayout")
+			if row then
+				row.FillDirection = Enum.FillDirection.Horizontal
+				row.Padding = UDim.new(0, 8)
+			end
+			local stack = buttons:FindFirstChildOfClass("UIListLayout")
+			if stack then
+				stack:Destroy() -- positions posées par applyLow
+			end
+			texts = column
+		end
+		applyLow()
+	end
+
 	local shown = false
 	local lastFraction = -1
 	local function setLayout(showProgress: boolean, showHint: boolean)
@@ -110,6 +193,14 @@ function TutorialView.build(ctx, tutorial, env)
 		local bodyH = bodyHeightFor(body.Text)
 		body.Size = UDim2.new(1, 0, 0, bodyH)
 		card.Size = UDim2.new(0, cardW, 0, heightFor(showProgress, showHint, bodyH))
+		applyLow()
+	end
+	-- Largeur d'un bouton parmi `count` : côte à côte, ou dans la colonne de droite (les deux disciplines partagent une ligne).
+	local function buttonSize(count: number, half: boolean?): UDim2
+		if low then
+			return if half then UDim2.new(0.5, -2, 0, 44) else UDim2.new(1, 0, 0, 44)
+		end
+		return UDim2.new(1 / count, -4, 1, 0)
 	end
 	local function appear()
 		if ctx.reduceMotion() then
@@ -192,7 +283,7 @@ function TutorialView.build(ctx, tutorial, env)
 				primary = W.button(ctx, buttons, {
 					text = ctx.t("ui.tuto.start.btn"),
 					kind = "gold",
-					sizeUDim = UDim2.new(0.5, -4, 1, 0),
+					sizeUDim = buttonSize(2),
 					order = 1,
 					name = "Start",
 					onClick = function()
@@ -201,7 +292,7 @@ function TutorialView.build(ctx, tutorial, env)
 				})
 				W.button(ctx, buttons, {
 					text = ctx.t("ui.tuto.skip.btn"),
-					sizeUDim = UDim2.new(0.5, -4, 1, 0),
+					sizeUDim = buttonSize(2),
 					order = 2,
 					name = "SkipAll",
 					onClick = function()
@@ -209,6 +300,7 @@ function TutorialView.build(ctx, tutorial, env)
 					end,
 				})
 			end
+			applyLow()
 			updateFocus()
 			return
 		end
@@ -220,7 +312,7 @@ function TutorialView.build(ctx, tutorial, env)
 		wantsFocus = v.id == "discipline" or not v.waitingAction
 		skipHint.Text =
 			ctx.t(if wantsFocus and localPlayer:GetAttribute("Ski_Riding") ~= true then "ui.tuto.select_pad.hint" elseif v.canContinue then "ui.tuto.next_pad.hint" else "ui.tuto.skip_pad.hint")
-		title.Text = ctx.t(v.titleKey)
+		title.Text = (if low and v.id ~= "discipline" then ("%d/%d · "):format(v.index, v.total) else "") .. ctx.t(v.titleKey)
 		body.Text = ctx.t(v.bodyKey)
 		setLayout(true, v.hint ~= nil and not v.info)
 		hint.Text = if v.hint then hintText(step) else ""
@@ -241,7 +333,7 @@ function TutorialView.build(ctx, tutorial, env)
 			if v.canContinue then
 				count += 1
 			end
-			local width = UDim2.new(1 / count, -4, 1, 0)
+			local width = buttonSize(count)
 			local order = 0
 			if v.id == "discipline" then
 				for _, d in { "ski", "snowboard" } do
@@ -249,7 +341,7 @@ function TutorialView.build(ctx, tutorial, env)
 					local pick = W.button(ctx, buttons, {
 						text = ctx.t("ui.discipline." .. d .. ".btn"),
 						kind = "gold",
-						sizeUDim = width,
+						sizeUDim = buttonSize(count, true),
 						order = order,
 						name = "Discipline_" .. d,
 						onClick = function()
@@ -284,6 +376,7 @@ function TutorialView.build(ctx, tutorial, env)
 				end,
 			})
 		end
+		applyLow() -- la largeur de la colonne dépend des boutons affichés
 		updateFocus()
 	end
 
@@ -320,6 +413,12 @@ function TutorialView.build(ctx, tutorial, env)
 	end, false, Enum.ContextActionPriority.High.Value, Enum.KeyCode.ButtonSelect, Enum.KeyCode.DPadDown)
 
 	local connections = {
+		gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+			built = nil
+			measure()
+			refresh()
+		end),
+		Players.LocalPlayer:GetAttributeChangedSignal("Ski_TopRightInset"):Connect(measure),
 		localPlayer:GetAttributeChangedSignal("Ski_MenuOpen"):Connect(updateFocus),
 		localPlayer:GetAttributeChangedSignal("Ski_Riding"):Connect(function()
 			refresh() -- l'indice manette et la sélection dépendent de l'état « skis aux pieds »
@@ -343,6 +442,7 @@ function TutorialView.build(ctx, tutorial, env)
 		ContextActionService:UnbindAction("SkiTutorialPad")
 		gui:Destroy()
 	end
+	measure()
 	refresh()
 	return view
 end
