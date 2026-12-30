@@ -537,6 +537,10 @@ function RaceOverlay.build(ctx, env)
 		end
 	end
 	view.updateDistance = updateDistance
+	-- Carte de résultat ouverte (le joueur la ferme lui-même) : tutoriel et ligne d'objectif attendent.
+	function view.cardOpen(): boolean
+		return cardRoot.Visible
+	end
 
 	local conn = RunService.RenderStepped:Connect(refresh)
 	function view.destroy()

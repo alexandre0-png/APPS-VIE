@@ -202,3 +202,13 @@ Huit défauts nés de tests faits côté par côté : abandon sans réponse, ré
 Douze défauts d'audit, tous confirmés puis corrigés : discipline du menu sans effet ni sauvegarde, aperçu produit et carte inutilisables en 800×360, sons de bataille hors du curseur « Effets », taille du texte sans effet, curseurs déplacés en faisant défiler, invite des remontées figée dans une langue, couleurs de tenue fausses ou perdues, « Aller au départ » muet, produit bloqué affiché « Acheter », passe absent de l'historique. En plus : liste d'objets de la Boutique sans hauteur en 800×360, piste des curseurs et onglets de la Boutique trop étroits en portrait, noms de navigation coupés.
 **Exécuté** : `tests/ui_tactile.luau` (rectangles en 800×360, 844×390 et 390×844, français ×1 et allemand ×1,3) et `tests/ui_tactile_actions.luau` (vrais boutons, vrai serveur, DataStore factice), dans l'émulateur. Sur l'ancien code (`EMU_ROOT`), 24 des 25 premiers rectangles et 15 des 17 actions échouent.
 **NON vérifié (Studio ou appareil requis)** : rendu réel des textes (largeurs estimées, `B.fitSize`), prise du geste de défilement par le vrai `ScrollingFrame` pendant un réglage, aspect de l'aperçu 3D, bouton de discipline sous le pouce.
+
+### Premiers pas (2026-12-30)
+Constats 5, 7, 8 et 9 de l'audit « pourquoi un débutant décroche ».
+- **Leçons** : `GlisseBridge` validait « Tourner » et « Freiner » sur une seule image de carving ou de chasse-neige, même sur le plat. Seul le geste tenu (`GlisseClientRules`) compte, sur une piste (`LessonZone`), menu fermé. Carte visible au moins 2,5 s ; si la descente finit avant, elle se lit ensuite et passe seule. Freiner jusqu'à l'arrêt valide la leçon : à la vitesse d'un débutant, le frein arrête les skis en 0,4 s.
+- **Après le tutoriel** : bouton « Essayer La Prairie », ligne d'objectif (`GoalModel`, `GoalLine`), récapitulatif « piste répétée » qui nomme une piste.
+- **Aide des touches** : une course envoie `RaceResult` ET `DescentResult` ; une seule descente comptée (`HelpModel`). Rallumée au snowpark.
+- **Boutique** : « Tous » montre d'abord ce qui est à portée ; « Équiper » après l'achat (`EquipItem`).
+**Émulateur corrigé** : un modèle passé en `Persistent` après sa mise en place restait « Atomic » ; les portes de chrono (`Markers`) n'arrivaient jamais chez le client. `chrono_start` et `chrono_finish` sont désormais joués.
+**Exécuté** : `tests/premiers_pas.luau`, `tests/premiers_pas_ui.luau`, campagne `premiers_pas`. Sur l'ancien code (`EMU_ROOT`, `--root`), ils échouent.
+**NON vérifié (Studio ou appareil requis)** : rendu réel des textes, confort de lecture en glissant, place de la ligne d'objectif avec la barre Roblox.

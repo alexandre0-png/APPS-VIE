@@ -32,13 +32,16 @@ local Remotes = require(ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("
 
 local AccessModel = require(Shared.UI.AccessModel)
 local GuideModel = require(Shared.UI.GuideModel)
+local HelpModel = require(Shared.UI.HelpModel)
 local Lifts = require(Config.Lifts)
 local ProgressionConfig = require(Config.Progression)
 local TracksConfig = require(Config.Tracks)
 
 local BeginnerGuide = require(script.BeginnerGuide)
 local GlisseBridge = require(script.GlisseBridge)
+local GoalLine = require(script.GoalLine)
 local HudView = require(script.HudView)
+local LessonZone = require(script.LessonZone)
 local MenuView = require(script.MenuView)
 local EventsModel = require(Shared.UI.EventsModel)
 local EventsScreen = require(script.Screens.EventsScreen)
@@ -88,17 +91,21 @@ local tutorial: any = nil
 local hints = HintModel.new(UI.Hints) -- indices contextuels : une fois par session
 local settingChanged = Signal.new()
 local renderers: { [string]: any } = {}
-local views: { hud: any, menu: any, tutorial: any, toast: any, race: any, hint: any, recap: any, emote: any }? = nil
+local views: { hud: any, menu: any, tutorial: any, toast: any, race: any, hint: any, recap: any, emote: any, goal: any }? = nil
 local started = false
 local lastInput: string? = nil
--- Descentes finies (profil serveur, puis +1 par résultat reçu) ; nil tant que le profil est inconnu : aucun repère ni aide à tort.
-local descents: number? = nil
+-- Descentes finies (profil serveur, puis +1 par descente) et figures réussies ; descentes nil tant que le profil est inconnu.
+local help = HelpModel.new(UI)
 local badges: { [string]: boolean? } = {} -- pastilles du menu ({ missions = true } : série du jour ou mission à récupérer, voir MissionNotices)
+local goals = GoalLine.new(function(): boolean
+	return badges.missions == true
+end)
 -- Inscription en attente de réponse : le menu ne se ferme qu'à l'acceptation du serveur. { kind, trackId?, at }
 local pendingJoin: { kind: string, trackId: string?, at: number }? = nil
 local PENDING_JOIN_SECONDS = 6
 local PROFILE_WAIT_SECONDS = 30
 local profileKey = ""
+local raceTrack: string? = nil -- piste de la course en cours
 -- Derniers états serveur de course / bataille / freestyle et visibilité du HUD : rejoués après une reconstruction de
 -- l'interface (rotation, changement de plateforme ou de langue) pour ne pas perdre bandeau, bouton Quitter et chrono.
 local replay: { race: any, battle: any, freestyle: any, freestyleLive: any, hudVisible: boolean } = { race = nil, battle = nil, freestyle = nil, freestyleLive = nil, hudVisible = true }
@@ -244,9 +251,8 @@ local function playerLevel(): number
 	return (ProgressionConfig.levelFromXp(State.wallet.xp))
 end
 
-local function setDescents(n: number)
-	descents = n
-	player:SetAttribute("Ski_KeyHelp", n < UI.HelpDescents) -- lu par GlisseHud : aide des touches des premières descentes
+local function refreshHelp()
+	player:SetAttribute("Ski_KeyHelp", help:visible()) -- lu par GlisseHud : aide des touches (premières descentes, snowpark)
 end
 
 ----------------------------------------------------------------------------------------------------
@@ -260,6 +266,7 @@ local function destroyViews()
 		views.hint.destroy()
 		views.recap.destroy()
 		views.emote.destroy()
+		views.goal.destroy()
 		if views.toast.gui then
 			views.toast.gui:Destroy()
 		end
@@ -496,16 +503,20 @@ local function buildViews()
 	views = {
 		hud = HudView.build(ctx, hud, { speedFallback = measuredSpeed, now = os.clock, guideNameKey = BeginnerGuide.NameKey }),
 		menu = MenuView.build(ctx, menu, { renderers = renderers, badges = badges }),
-		tutorial = TutorialView.build(ctx, tutorialModel, { chooseDiscipline = chooseDiscipline }),
+		tutorial = TutorialView.build(ctx, tutorialModel, {
+			chooseDiscipline = chooseDiscipline,
+			try = function(trackId: string, mode: string)
+				requestJoin("race", "RaceJoin", trackId, trackId, mode)
+			end,
+		}),
 		toast = { gui = toastGui, show = Toast.attach(ctx, toastGui) },
 		recap = DescentRecapView.build(ctx, {
 			menuOpen = function()
 				return menu.isOpen
 			end,
-			onVisible = function(visible: boolean)
-				if views then
-					views.tutorial.setSuppressed(visible)
-				end
+			otherTrack = function(trackId: string?): string?
+				local track = goals.nextTrack(trackId)
+				return if track then track.nameKey else nil
 			end,
 			playSound = function(name: string)
 				playSound(name)
@@ -558,6 +569,20 @@ local function buildViews()
 			end,
 		}),
 	}
+	views.goal = GoalLine.build(ctx, goals, function(): boolean
+		local v = views
+		return v == nil
+			or menu.isOpen
+			or replay.race ~= nil
+			or replay.battle ~= nil
+			or replay.freestyle ~= nil
+			or not replay.hudVisible
+			or hud.guide ~= nil
+			or (tutorial ~= nil and tutorial:isVisible())
+			or v.recap.isShown()
+			or v.race.cardOpen()
+			or v.hint.isShown()
+	end)
 	views.menu.focusCurrent()
 	views.hud.setVisible(replay.hudVisible)
 	-- Bas (en pixels) des boutons Menu et Quitter : le panneau Réglages de la glisse se place dessous.
@@ -644,7 +669,10 @@ local function applyProfile(snapshot: any)
 	State.applySnapshot(snapshot, function(saved: string?, localeId: string?)
 		return text:pickLanguage(saved, localeId)
 	end)
-	setDescents(math.max(descents or 0, GuideModel.descents(type(snapshot) == "table" and snapshot.progression or nil)))
+	local progression = if type(snapshot) == "table" then snapshot.progression else nil
+	help:known(GuideModel.descents(progression), HelpModel.savedTricks(progression))
+	refreshHelp()
+	goals.applyProfile(snapshot)
 	SettingsApply.all(State.settings)
 	publishLanguage()
 	HudModel.setDiscipline(hud, State.discipline)
@@ -689,7 +717,7 @@ end
 guide = BeginnerGuide.new({
 	hud = hud,
 	descents = function()
-		return descents
+		return help.descents
 	end,
 	guideStep = function()
 		return tutorial ~= nil and tutorial.status == "active" and tutorial.index <= guideLast
@@ -735,14 +763,16 @@ local function bindRemotes()
 					end
 					local ridden = if type(payload.trackId) == "string" then TracksConfig.get(payload.trackId) else nil
 					if GuideModel.finished(payload, ridden and ridden.length) then
-						setDescents((descents or 0) + 1)
+						help:descentFinished(payload.trackId, os.clock(), type(payload.recap) == "table" and payload.recap.durationSec)
+						refreshHelp()
+						goals.trackDone(payload.trackId)
 						if tutorial then
 							tutorial:notify("finish_run")
 						end
 					end
 					local recap = DescentModel.recap(payload)
 					if recap and views then
-						views.recap.show(recap)
+						views.recap.show(recap, payload.trackId)
 					end
 					for _, m in DescentModel.messages(view) do
 						local params = m.params or {}
@@ -796,16 +826,27 @@ local function bindRemotes()
 					if not accepted then
 						return -- message d'une course quittée : ni l'état rejoué ni l'écran ne changent
 					end
+					if state.phase == "lobby" then
+						raceTrack = current.trackId -- seul le lobby nomme la piste
+					elseif current == nil then
+						help:raceAborted()
+					end
 					replay.race = current -- nil après « cancelled » ou « left » : menu, emotes et gestes redeviennent libres
 					if current and state.phase ~= "event" then
 						joinAccepted("race")
+						if tutorial then
+							tutorial:notify("join_race") -- course proposée par le tutoriel (ou lancée du menu) : l'étape « Défier les autres » passe
+						end
 						HintModel.trigger(hints, "race")
 					end
 					if views then
 						views.race.setState(state, hud)
 					end
-					if state.phase == "running" and tutorial then
-						tutorial:notify("start_run")
+					if state.phase == "running" then
+						help:raceStarted(raceTrack)
+						if tutorial then
+							tutorial:notify("start_run")
+						end
 					end
 				end)
 			end
@@ -890,8 +931,13 @@ local function bindRemotes()
 						return
 					end
 					replay.race = nil
+					if result.status ~= "finished" then
+						help:raceAborted()
+					end
 					if type(result) == "table" and result.status == "finished" then
-						setDescents((descents or 0) + 1)
+						help:raceFinished(result.trackId, os.clock())
+						refreshHelp()
+						goals.trackDone(result.trackId)
 						if tutorial then
 							tutorial:notify("finish_run")
 						end
@@ -1101,10 +1147,21 @@ local accelerating = 0
 local couldContinue = false
 local function tutorialTick(dt: number)
 	guide.tick(dt)
-	if not tutorial or tutorial.status ~= "active" then
+	if not tutorial or not tutorial:isVisible() then
 		return
 	end
-	tutorial:tick(dt)
+	if views then
+		-- la carte s'efface sous un récapitulatif, une épreuve ou son résultat, et revient ensuite à la même étape
+		local busy = replay.race ~= nil or replay.battle ~= nil or replay.freestyle ~= nil
+		views.tutorial.setSuppressed(busy or views.recap.isShown() or views.race.cardOpen())
+	end
+	if tutorial.status ~= "active" then
+		return
+	end
+	tutorial:tick(dt, not menu.isOpen and (views == nil or views.tutorial.isShown()))
+	if tutorial.status ~= "active" then
+		return
+	end
 	-- « Suivant » apparaît après le délai de secours : la carte est redessinée à cet instant.
 	local canContinue = tutorial:canContinue()
 	if canContinue ~= couldContinue then
@@ -1204,6 +1261,9 @@ function UIController.notifyAction(action: string): boolean
 	if action == "start_run" then
 		guide.markBoarded() -- parti d'une piste : le repère vers le tapis n'a plus d'objet
 	end
+	if (action == "turn" or action == "brake") and (menu.isOpen or not LessonZone.onPiste()) then
+		return false -- leçons de glisse : sur la piste seulement ; menu ouvert, c'est le jeu qui freine
+	end
 	return tutorial ~= nil and tutorial:notify(action)
 end
 
@@ -1247,6 +1307,14 @@ function UIController.start()
 			showToast(text:t(if string.sub(v, 1, 4) == "down" then "ui.perf.auto_down.hint" else "ui.perf.auto_up.hint", State.language))
 		end
 	end)
+	-- Snowpark (GlisseClient) : l'aide des touches se rallume et l'indice de figures donne les commandes du périphérique.
+	player:GetAttributeChangedSignal("Ski_InPark"):Connect(function()
+		help.inPark = player:GetAttribute("Ski_InPark") == true
+		refreshHelp()
+		if help.inPark then
+			HintModel.trigger(hints, "freestyle")
+		end
+	end)
 	player:SetAttribute("Ski_MenuOpen", false)
 	publishLanguage()
 	-- Indices déjà vus (persistés côté serveur, progression.hints) : restaurés avant tout affichage.
@@ -1278,6 +1346,10 @@ function UIController.start()
 		end,
 		notify = function(action: string)
 			UIController.notifyAction(action)
+		end,
+		trick = function(trick: any)
+			help:trick(trick)
+			refreshHelp()
 		end,
 		isFreeMode = function(): boolean
 			return hud.mode == "free" and replay.race == nil and replay.battle == nil and replay.freestyle == nil

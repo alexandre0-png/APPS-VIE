@@ -328,6 +328,8 @@ k(
 	"Sei pronto. Apri il menu in qualsiasi momento per mappa e impostazioni."
 )
 k("ui.tuto.input.hint", "Commande : {input}", "Control: {input}", "Control: {input}", "Steuerung: {input}", "Comando: {input}", "Comando: {input}")
+k("ui.tuto.good.hint", "Bien joué !", "Well done!", "¡Bien hecho!", "Gut gemacht!", "Muito bem!", "Ben fatto!")
+k("ui.tuto.try.btn", "Essayer {name}", "Try {name}", "Probar {name}", "{name} testen", "Tentar {name}", "Prova {name}")
 
 -- Tutoriel : 12 étapes ----------------------------------------------------------------------------
 k("ui.tuto.village.title", "Bienvenue au village", "Welcome to the village", "Bienvenido al pueblo", "Willkommen im Dorf", "Bem-vindo à aldeia", "Benvenuto al villaggio")
@@ -1419,6 +1421,33 @@ k(
 	"{n} missioni completate: da ritirare"
 )
 k("ui.goal.next.label", "Encore {n} XP : {name}", "{n} XP to go: {name}", "Faltan {n} XP: {name}", "Noch {n} XP: {name}", "Faltam {n} XP: {name}", "Ancora {n} XP: {name}")
+k(
+	"ui.goal.claim.label",
+	"Récompense à récupérer : Missions",
+	"Reward to claim: Missions",
+	"Recompensa por recoger: Misiones",
+	"Belohnung abholen: Missionen",
+	"Recompensa por recolher: Missões",
+	"Premio da ritirare: Missioni"
+)
+k(
+	"ui.goal.track.hint",
+	"À essayer : {name} (menu, Jouer)",
+	"Try {name} (menu, Play)",
+	"Prueba {name} (menú, Jugar)",
+	"Probier {name} (Menü, Spielen)",
+	"Experimenta {name} (menu, Jogar)",
+	"Prova {name} (menu, Gioca)"
+)
+k(
+	"ui.goal.item.hint",
+	"À ta portée en boutique : {name}",
+	"You can afford: {name}",
+	"Ya puedes comprar: {name}",
+	"Im Shop für dich drin: {name}",
+	"Já podes comprar: {name}",
+	"Puoi permetterti: {name}"
+)
 -- Glisse (session Glisse) : HUD de glisse, retour au départ, aide des commandes --------------------------------------
 
 -- Écran de chargement (ReplicatedFirst/LoadingScreen) ---
@@ -1552,6 +1581,33 @@ k(
 	"In einer Freestyle-Zone springst du und verkettest Tricks. Eine saubere Landung hält dein Combo.",
 	"Numa zona freestyle, salta e encadeia manobras. Uma boa aterragem mantém o teu combo.",
 	"In una zona freestyle salta e concatena le figure. Un buon atterraggio mantiene il combo."
+)
+k(
+	"ui.hint.freestyle_kb.body",
+	"En l'air : Maj + Q/D pour tourner, Maj + Z/S pour un salto, F pour un grab.",
+	"In the air: Shift + A/D to spin, Shift + W/S to flip, F to grab.",
+	"En el aire: Mayús + A/D gira, Mayús + W/S da un mortal, F hace un grab.",
+	"In der Luft: Umsch + A/D dreht, Umsch + W/S macht einen Salto, F greift.",
+	"No ar: Shift + A/D roda, Shift + W/S faz um mortal, F faz um grab.",
+	"In aria: Maiusc + A/D per girare, Maiusc + W/S per un salto, F per un grab."
+)
+k(
+	"ui.hint.freestyle_pad.body",
+	"En l'air : R1 + stick gauche pour tourner ou un salto, B pour un grab.",
+	"In the air: R1 + left stick to spin or flip, B to grab.",
+	"En el aire: R1 + stick izq. para girar o dar un mortal, B para un grab.",
+	"In der Luft: R1 + linker Stick für Drehung oder Salto, B zum Greifen.",
+	"No ar: R1 + stick esq. para rodar ou dar um mortal, B para um grab.",
+	"In aria: R1 + stick sinistro per girare o un salto, B per un grab."
+)
+k(
+	"ui.hint.freestyle_touch.body",
+	"En l'air : tiens « Figure » et pousse le joystick pour tourner, ou « Grab ».",
+	'In the air: hold "Trick" and push the joystick to spin, or "Grab".',
+	"En el aire: mantén «Truco» y mueve el joystick para girar, o «Grab».",
+	"In der Luft: „Trick“ halten und Joystick bewegen zum Drehen, oder „Grab“.",
+	"No ar: segura «Manobra» e move o joystick para rodar, ou «Grab».",
+	"In aria: tieni «Trick» e muovi il joystick per girare, oppure «Grab»."
 )
 k(
 	"ui.hint.lift.body",
@@ -1802,6 +1858,15 @@ k(
 	"Pista repetida: ganhos reduzidos. Experimenta outra!",
 	"Pista ripetuta: guadagni ridotti. Prova un'altra!"
 )
+k(
+	"ui.recap.repeat_try.hint",
+	"Piste répétée : gains réduits. Essaie {name} !",
+	"Repeated slope: reduced gains. Try {name}!",
+	"Pista repetida: ganancias reducidas. ¡Prueba {name}!",
+	"Wiederholte Piste: weniger Gewinn. Probier {name}!",
+	"Pista repetida: ganhos reduzidos. Experimenta {name}!",
+	"Pista ripetuta: guadagni ridotti. Prova {name}!"
+)
 k("ui.recap.level.label", "Niveau {n}", "Level {n}", "Nivel {n}", "Level {n}", "Nível {n}", "Livello {n}")
 k("ui.recap.levelup.title", "Niveau supérieur !", "Level up!", "¡Subes de nivel!", "Level aufgestiegen!", "Subiste de nível!", "Livello superiore!")
 k(
@@ -2001,6 +2066,7 @@ k(
 	"Gelo no ecrã em tempestade",
 	"Brina sullo schermo in tempesta"
 )
+k("ui.settings.goal_line.label", "Ligne d'objectif", "Goal line", "Línea de objetivo", "Zielzeile", "Linha de objetivo", "Riga obiettivo")
 k(
 	"ui.battle.hud.round_wins.label",
 	"Manches {mine} – {other}",

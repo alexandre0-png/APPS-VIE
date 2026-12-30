@@ -1236,6 +1236,26 @@ return function(E)
 		end
 	end
 
+	-- Mode de streaming changé après la mise en place (TrackBuilder : « Markers » passe d'Atomic à Persistent une fois dans le Workspace) :
+	-- unité de streaming recalculée, et un modèle persistant arrive aussitôt chez les clients. Sans cela les portes de chrono manquaient.
+	SET.ModelStreamingMode = function(self, v)
+		P(self).ModelStreamingMode = v
+		rawset(self, "_unit", nil)
+		E.forDescendants(self, function(d)
+			rawset(d, "_unit", nil)
+		end)
+		if rawget(self, "_peer").kind == "server" and (v.Name == "Persistent" or v.Name == "PersistentPerPlayer") then
+			for _, c in W(self).clients or {} do
+				if c:eligible(self) then
+					c:needAncestors(self)
+					c:addSubtree(self)
+				end
+			end
+		end
+		E.fireChanged(self, "ModelStreamingMode")
+		return true
+	end
+
 	-- Un descendant devient nécessaire : ses modèles « Default » ancêtres doivent exister chez le client.
 	function Client:needAncestors(s)
 		local chain = {}

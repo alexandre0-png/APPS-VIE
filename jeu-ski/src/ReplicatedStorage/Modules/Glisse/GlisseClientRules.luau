@@ -226,16 +226,17 @@ function Rules.tutorialUpdate(t: any, cfg: any, inp: any, st: any, dt: number, e
 	if riding and math.abs(inp.steer or 0) >= tc.turnInput and speed >= tc.turnMinSpeed then
 		t.turn += dt
 	else
-		t.turn = 0
+		t.turn = math.max(0, t.turn - dt)
 	end
 	if t.turn >= tc.turnHold then
 		t.turn = 0
 		emit("turn")
 	end
-	if riding and (inp.brake or 0) >= tc.brakeInput and speed >= tc.brakeMinSpeed then
+	-- à la vitesse d'un débutant, le frein arrête les skis en 0,4 s : le geste commencé en glissant continue de compter à l'arrêt
+	if riding and (inp.brake or 0) >= tc.brakeInput and (speed >= tc.brakeMinSpeed or t.brake > 0) then
 		t.brake += dt
 	else
-		t.brake = 0
+		t.brake = math.max(0, t.brake - dt)
 	end
 	if t.brake >= tc.brakeHold then
 		t.brake = 0

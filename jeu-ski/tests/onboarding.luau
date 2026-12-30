@@ -260,6 +260,9 @@ H.test("tutoriel : le joueur en avance n'est jamais bloqué (tapis pris tout de 
 	H.eq(t:step().id, "accelerate", "les étapes du village sont franchies")
 	H.ok(not t:notify("board_lift"))
 	H.ok(t:notify("finish_run"))
+	for _ = 1, 80 do -- leçons pas encore affichées : 2,5 s chacune, puis elles passent seules (tests/premiers_pas.luau)
+		t:tick(0.1)
+	end
 	H.eq(t:step().id, "jump", "une descente finie valide accélérer, tourner, freiner et finir")
 	local direct = started()
 	direct:advance()

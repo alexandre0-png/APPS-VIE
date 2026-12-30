@@ -14,7 +14,7 @@ local DescentRecapView = {}
 
 local SHOW_SECONDS = 6
 
--- env : { menuOpen() -> boolean, playSound(name), onVisible(visible)? (la carte du tutoriel s'efface pendant le récap) }
+-- env : { menuOpen() -> boolean, playSound(name), otherTrack(trackId)? -> clé du nom d'une piste jamais faite (« piste répétée ») }
 function DescentRecapView.build(ctx, env)
 	local gui = W.create("ScreenGui", {
 		Name = "SkiRecap",
@@ -34,14 +34,16 @@ function DescentRecapView.build(ctx, env)
 		current = nil
 		if card then
 			card:Destroy()
-			if env.onVisible then
-				env.onVisible(false)
-			end
 		end
 	end
 
-	-- recap : sortie de DescentModel.recap.
-	function view.show(recap)
+	-- Lu par UIController : la carte du tutoriel et la ligne d'objectif s'effacent pendant le récapitulatif.
+	function view.isShown(): boolean
+		return current ~= nil
+	end
+
+	-- recap : sortie de DescentModel.recap ; trackId : piste que le joueur vient de descendre.
+	function view.show(recap, trackId: string?)
 		if env.menuOpen() then
 			return
 		end
@@ -63,9 +65,6 @@ function DescentRecapView.build(ctx, env)
 			GroupTransparency = if ctx.reduceMotion() then 0 else 1,
 		}, gui)
 		current = group
-		if env.onVisible then
-			env.onVisible(true)
-		end
 		local _, body = W.panel(ctx, group, { variant = "ice", name = "Card", scale = 0.4 * ctx.profile.scale, inset = 0.7 })
 		local column = W.frame(body, { Name = "Column", Size = UDim2.fromScale(1, 1) })
 		W.list(column, true, gap, Enum.HorizontalAlignment.Center)
@@ -167,11 +166,11 @@ function DescentRecapView.build(ctx, env)
 		gain("icon_coin", recap.gains.coins, nil)
 		gain("icon_star", recap.gains.xp, "ui.profile.xp.label")
 
-		local function extra(iconName: string, key: string)
+		local function extra(iconName: string, key: string, params: { [string]: any }?)
 			local line = W.frame(column, { Name = "Extra", Size = UDim2.new(1, 0, 0, ctx.px(26)), LayoutOrder = nextOrder() })
 			W.icon(line, iconName, { size = ctx.px(24), position = UDim2.new(0, 0, 0.5, 0), anchor = Vector2.new(0, 0.5), color = Theme.p.gold })
 			W.label(ctx, line, {
-				text = ctx.t(key),
+				text = ctx.t(key, params),
 				style = "caption",
 				size = 16,
 				sizeUDim = UDim2.new(1, -ctx.px(30), 1, 0),
@@ -189,7 +188,12 @@ function DescentRecapView.build(ctx, env)
 			extra("icon_trophy", "ui.recap.rank.label")
 		end
 		if recap.reasonRepeat then
-			extra("icon_help", "ui.recap.repeat.hint")
+			local other = if env.otherTrack then env.otherTrack(trackId) else nil
+			if other then
+				extra("icon_help", "ui.recap.repeat_try.hint", { name = ctx.t(other) })
+			else
+				extra("icon_help", "ui.recap.repeat.hint")
+			end
 		end
 
 		if recap.levelsGained > 0 or #recap.newLicenses > 0 then

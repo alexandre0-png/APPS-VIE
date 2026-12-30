@@ -47,7 +47,8 @@ local function keepFocus(root: Instance, fallback: Instance): () -> ()
 		return function() end
 	end
 	return function()
-		local target = root:FindFirstChild(name, true)
+		-- l'objet acheté garde la sélection : son bouton « Acheter » est devenu « Équiper »
+		local target = root:FindFirstChild(name, true) or root:FindFirstChild((string.gsub(name, "^Buy_", "Equip_")), true)
 		if not (target and target:IsA("GuiButton") and target.Selectable) then
 			target = nil
 			for _, d in fallback:GetDescendants() do
@@ -123,6 +124,7 @@ local function renderItems(container: Instance, ctx, env)
 	local cancelCount: (() -> ())? = nil
 	local shownCoins = State.wallet.coins
 	local slotButtons = {}
+	local allOrder: { string }? = nil -- ordre de la vue « Tous », fixé à l'ouverture : la carte achetée ne saute pas ailleurs
 	local draw
 
 	local function priceOf(item)
@@ -169,6 +171,30 @@ local function renderItems(container: Instance, ctx, env)
 		end)
 	end
 
+	-- Équiper l'objet possédé : même demande que l'écran Équipement (le serveur vérifie possession et emplacement).
+	local function equip(item)
+		if busyId then
+			return
+		end
+		busyId = item.id
+		draw()
+		task.spawn(function()
+			local key = ShopModel.wear(Items, item, State.equipped)
+			local ok, result = Net.invoke("EquipItem", item.id, key)
+			busyId = nil
+			if alive then
+				draw()
+			end
+			if ok and type(result) == "table" and result.ok == true then
+				return -- InventoryChanged redessine la carte : « Équipé »
+			end
+			local err = if ok and type(result) == "table" then result.err else nil
+			fail(ctx.t(ShopModel.errorKey(err, function(key2)
+				return Locale.Strings[key2] ~= nil
+			end)))
+		end)
+	end
+
 	-- Profil non reçu : on le redemande (lecture seule), le serveur reste l'autorité.
 	local function loadProfile()
 		status = "loading"
@@ -199,6 +225,7 @@ local function renderItems(container: Instance, ctx, env)
 
 	local function setSlot(slot: string?)
 		selectedSlot = slot
+		allOrder = nil
 		for id, btn in slotButtons do
 			W.setVariant(btn, if id == (slot or "") then "gold" else "ice")
 		end
@@ -307,14 +334,18 @@ local function renderItems(container: Instance, ctx, env)
 		})
 		local right = UDim2.new(1, -btnW, 0, 0)
 		if e.owned then
+			local _, worn = ShopModel.wear(Items, e.item, State.equipped)
 			W.button(ctx, row, {
-				text = ctx.t("ui.shop.owned.tag"),
-				kind = "flat",
+				text = ctx.t(if worn then "ui.equip.equipped.tag" else "ui.equip.equip.btn"),
+				kind = if worn then "flat" else "gold",
 				icon = "icon_check",
-				disabled = true,
+				disabled = worn or busyId ~= nil,
 				sizeUDim = UDim2.new(0, btnW, 1, 0),
 				position = right,
-				name = "Owned_" .. e.id,
+				name = (if worn then "Owned_" else "Equip_") .. e.id,
+				onClick = function()
+					equip(e.item)
+				end,
 			})
 		elseif State.wallet.coins < e.price then
 			-- Solde insuffisant : message clair, aucun bouton d'achat factice.
@@ -365,7 +396,19 @@ local function renderItems(container: Instance, ctx, env)
 		if next(slotButtons) == nil then
 			buildBar(entries)
 		end
-		local shown = ShopModel.filterBySlot(entries, selectedSlot)
+		local shown
+		if selectedSlot then
+			shown = ShopModel.filterBySlot(entries, selectedSlot)
+		elseif allOrder then
+			shown = ShopModel.keepOrder(entries, allOrder)
+		else
+			shown = ShopModel.affordableFirst(entries, State.wallet.coins)
+			local order = {}
+			for i, e in shown do
+				order[i] = e.id
+			end
+			allOrder = order
+		end
 		if #shown == 0 then
 			showState("empty", ctx.t(if selectedSlot then "ui.shop.slot_empty.body" else "ui.shop.empty.body"))
 			restore()
@@ -381,6 +424,7 @@ local function renderItems(container: Instance, ctx, env)
 	local conn = State.changed:connect(function(kind)
 		if kind == "profile" then
 			status = "ready"
+			allOrder = nil
 			updateBalance(false)
 			draw()
 		elseif kind == "inventory" then

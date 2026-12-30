@@ -135,7 +135,8 @@ UI.Controls = {
 -- Tutoriel : 12 étapes. Ordre : le village, puis une vraie première descente au Petit Pas (piste verte, aucun niveau requis), puis le reste.
 -- action = événement qui valide l'étape (nil = bouton « Suivant »). needs = service requis ; absent => étape informative (Suivant seulement).
 -- fallbackAfter = secondes avant « Suivant » sur une étape à action (le joueur n'est jamais bloqué). passedBy, resumeAt : voir
--- Shared/UI/Tutorial. Le nombre d'étapes ne change pas : une étape sauvegardée avec l'ancien ordre reste valide côté serveur.
+-- Shared/UI/Tutorial. minShow = secondes d'affichage minimal d'une leçon de la première descente (elle dure une dizaine de secondes).
+-- try = course proposée par la carte (même demande que l'écran Jouer, le serveur décide). Le nombre d'étapes ne change pas : une étape sauvegardée avec l'ancien ordre reste valide côté serveur.
 UI.Tutorial = {
 	Steps = {
 		{ id = "village", passedBy = { "board_lift", "start_run" } },
@@ -143,11 +144,11 @@ UI.Tutorial = {
 		{ id = "go_lift", action = "near_lift", fallbackAfter = 30, passedBy = { "board_lift", "start_run" } },
 		{ id = "ride_lift", action = "board_lift", fallbackAfter = 20, passedBy = { "start_run" }, resumeAt = "go_lift" },
 		{ id = "accelerate", action = "accelerate", fallbackAfter = 20, hint = "accelerate", passedBy = { "finish_run" }, resumeAt = "go_lift" },
-		{ id = "turn", action = "turn", fallbackAfter = 10, hint = "turn", passedBy = { "finish_run" }, resumeAt = "go_lift" },
-		{ id = "brake", action = "brake", fallbackAfter = 10, hint = "brake", passedBy = { "finish_run" }, resumeAt = "go_lift" },
-		{ id = "finish_run", action = "finish_run", fallbackAfter = 30, resumeAt = "go_lift" },
+		{ id = "turn", action = "turn", fallbackAfter = 10, minShow = 2.5, hint = "turn", passedBy = { "finish_run" }, resumeAt = "go_lift" },
+		{ id = "brake", action = "brake", fallbackAfter = 10, minShow = 2.5, hint = "brake", passedBy = { "finish_run" }, resumeAt = "go_lift" },
+		{ id = "finish_run", action = "finish_run", fallbackAfter = 30, minShow = 2.5, resumeAt = "go_lift" },
 		{ id = "jump", action = "jump", fallbackAfter = 10, hint = "jump" },
-		{ id = "compete", needs = "competitions" },
+		{ id = "compete", needs = "competitions", passedBy = { "join_race" }, try = { track = "verte_prairie", mode = "time_trial" } },
 		{ id = "map", action = "open_map", fallbackAfter = 10, hint = "menu" },
 		{ id = "missions_shop", needs = "missions" },
 	},
@@ -169,6 +170,7 @@ UI.Settings = {
 		"turn_assist",
 		"camera_shake",
 		"text_scale",
+		"goal_line",
 		"graphics_quality",
 		"weather_frost",
 	},
@@ -180,7 +182,7 @@ UI.Settings = {
 			keys = { "volume_sfx", "volume_ambience" },
 		},
 		{ id = "controls", keys = { "camera_sensitivity", "assist" } },
-		{ id = "accessibility", keys = { "text_scale", "turn_assist", "camera_shake", "reduce_effects", "reduce_camera_motion" } },
+		{ id = "accessibility", keys = { "text_scale", "goal_line", "turn_assist", "camera_shake", "reduce_effects", "reduce_camera_motion" } },
 		{ id = "graphics", keys = { "graphics_quality", "weather_frost" } },
 	},
 	Spec = {
@@ -192,6 +194,7 @@ UI.Settings = {
 		camera_sensitivity = { kind = "slider", min = 0.25, max = 2, step = 0.05, default = 1 },
 		assist = { kind = "choice", options = { "off", "light", "strong" }, default = "light" },
 		text_scale = { kind = "slider", min = 0.85, max = 1.3, step = 0.05, default = 1 }, -- taille du texte (curseur Interface), validée et bornée par PlayerSettings
+		goal_line = { kind = "toggle", default = true }, -- ligne d'objectif du HUD (UIController/GoalLine)
 		reduce_effects = { kind = "toggle", default = false },
 		reduce_camera_motion = { kind = "toggle", default = false },
 		turn_assist = { kind = "toggle", default = false }, -- aide au virage : braquage borné et lissé (lu par la glisse : Ski_TurnAssist)
@@ -300,21 +303,31 @@ UI.Loading = {
 
 ----------------------------------------------------------------------------------------------------
 -- Indices contextuels au premier usage d'une mécanique (une fois par session ; persistés côté serveur : Progression.hints, remotes RequestHints et MarkHint).
+-- keys = texte propre au périphérique utilisé (commandes réelles : voir Glisse/Controls et GlisseHud) ; key = repli.
 -- inMenu = affichable menu ouvert ; les autres attendent la fermeture du menu et la fin du tutoriel.
 UI.Hints = {
 	ShowSeconds = 7,
 	MinGapSeconds = 3,
 	MaxQueue = 3,
 	Defs = {
-		freestyle = { key = "ui.hint.freestyle.body", icon = "icon_star" },
+		freestyle = {
+			key = "ui.hint.freestyle.body",
+			keys = { kb = "ui.hint.freestyle_kb.body", pad = "ui.hint.freestyle_pad.body", touch = "ui.hint.freestyle_touch.body" },
+			icon = "icon_star",
+		},
 		lift = { key = "ui.hint.lift.body", icon = "icon_lift" },
 		map = { key = "ui.hint.map.body", icon = "icon_map", inMenu = true },
 		race = { key = "ui.hint.race.body", icon = "icon_clock" },
 	},
 }
 
--- Aide des touches de glisse : affichée pendant les premières descentes du joueur, masquée ensuite (GlisseHud, attribut Ski_KeyHelp).
+-- Aide des touches de glisse (GlisseHud, attribut Ski_KeyHelp ; règles : Shared/UI/HelpModel) : pendant les premières descentes du joueur,
+-- puis dans un snowpark jusqu'à ses premières figures réussies.
 UI.HelpDescents = 3
+UI.HelpTricks = 3
+
+-- Ligne d'objectif (Shared/UI/GoalModel) : pistes proposées en premier, avant l'ordre des niveaux requis.
+UI.Goal = { FirstTracks = { "verte_prairie" } }
 
 UI.Anim = { Fast = 0.12, Normal = 0.2, Open = 0.16, Counter = 0.5, ToastSeconds = 3.5 }
 

@@ -16,7 +16,11 @@ local GlisseModules = ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Gl
 local HudLayout = require(GlisseModules:WaitForChild("GlisseHudLayout")) :: any
 local GlisseConfig = require(GlisseModules:WaitForChild("GlisseConfig")) :: any
 
+local TracksConfig = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Tracks"))
+
 local TutorialView = {}
+
+local TRY_UNLOCK = 2.5 -- s : la course n'a pas démarré (refus du serveur), le bouton revient
 
 -- Téléphone couché : la carte centrale recouvrait « Recommencer », « Chausser » et le bouton de discipline. Bande libre entre le guide
 -- (boussole) et la rangée d'actions de Glisse, à droite du chrono, à gauche des boutons Menu / Quitter. nil si l'écran n'est pas dans ce cas.
@@ -33,7 +37,7 @@ local function lowBand(ctx, w: number, h: number, topRight: number?): { x: numbe
 	return { x = x, y = top, w = right - x, h = bottom - top }
 end
 
--- tutorial : modèle (Shared/UI/Tutorial) ; env : { chooseDiscipline(d) }
+-- tutorial : modèle (Shared/UI/Tutorial) ; env : { chooseDiscipline(d), try(trackId, mode) }
 function TutorialView.build(ctx, tutorial, env)
 	local gui = W.create("ScreenGui", {
 		Name = "SkiTutorial",
@@ -77,9 +81,10 @@ function TutorialView.build(ctx, tutorial, env)
 		return math.ceil(total)
 	end
 
-	-- Portrait tactile : les boutons de saut et de figures de Glisse (pixels fixes, jusqu'à 222 px du bas) restent libres.
+	-- Portrait tactile : les boutons de saut et de figures de Glisse (GlisseHudLayout : jusqu'à 186 px du bas) restent libres, comme le bouton
+	-- de discipline au-dessus de la carte.
 	-- Sinon : au-dessus de la carte de vitesse et de l'aide des touches (GlisseHudLayout, 34 px au-dessus de Ski_BottomInset).
-	local bottomOffset = if touch and viewport.Y > viewport.X then math.max(ctx.px(130), 232) elseif touch then ctx.px(130) else math.max(ctx.px(130), ctx.px(90) + 46)
+	local bottomOffset = if touch and viewport.Y > viewport.X then math.max(ctx.px(130), 192) elseif touch then ctx.px(130) else math.max(ctx.px(130), ctx.px(90) + 46)
 
 	-- CanvasGroup : permet le fondu de toute la bulle (apparition 0,16 s, sans animation si « réduire les mouvements »).
 	local card = W.create("CanvasGroup", {
@@ -124,7 +129,7 @@ function TutorialView.build(ctx, tutorial, env)
 	local low = nil
 	local texts: Frame? = nil
 	local function buttonsWidth(): number
-		return if buttons:FindFirstChild("Discipline_ski") then 212 else 140
+		return if buttons:FindFirstChild("Discipline_ski") or buttons:FindFirstChild("Try") then 212 else 140
 	end
 	local function applyLow()
 		if not low or not texts then
@@ -140,7 +145,7 @@ function TutorialView.build(ctx, tutorial, env)
 		buttons.Size = UDim2.new(0, bw, 1, 0)
 		title.Size = UDim2.new(1, 0, 0, 22)
 		hint.Size = UDim2.new(1, 0, 0, 17)
-		-- boutons empilés au centre de la colonne ; les deux disciplines partagent la première ligne
+		-- rangées centrées dans la colonne : les deux disciplines côte à côte, puis « Suivant » et « Passer » (trois rangées débordaient)
 		local list = {}
 		for _, child in buttons:GetChildren() do
 			if child:IsA("GuiObject") then
@@ -150,11 +155,21 @@ function TutorialView.build(ctx, tutorial, env)
 		table.sort(list, function(a, b)
 			return a.LayoutOrder < b.LayoutOrder
 		end)
-		local pair = buttons:FindFirstChild("Discipline_ski") ~= nil
-		local rows = #list - (if pair then 1 else 0)
-		for i, b in list do
-			local row = if pair then math.max(0, i - 2) else i - 1
-			b.Position = UDim2.new(if pair and i == 2 then 0.5 else 0, if pair and i == 2 then 2 else 0, 0.5, row * 48 - rows * 24 + 2)
+		local rows: { { GuiObject } } = {}
+		if bw > 140 then
+			local first = if buttons:FindFirstChild("Discipline_ski") then 2 else 1
+			rows[1] = table.move(list, 1, first, 1, {})
+			rows[2] = table.move(list, first + 1, #list, 1, {})
+		else
+			for i, b in list do
+				rows[i] = { b }
+			end
+		end
+		for i, row in rows do
+			for j, b in row do
+				b.Position = UDim2.new((j - 1) / #row, if j > 1 then 2 else 0, 0.5, (i - 1) * 48 - #rows * 24 + 2)
+				b.Size = UDim2.new(1 / #row, if #row > 1 then -2 else 0, 0, 44)
+			end
 		end
 		body.Size = UDim2.new(1, 0, 1, -22 - 2 - (if hint.Visible then 19 else 0))
 	end
@@ -195,10 +210,10 @@ function TutorialView.build(ctx, tutorial, env)
 		card.Size = UDim2.new(0, cardW, 0, heightFor(showProgress, showHint, bodyH))
 		applyLow()
 	end
-	-- Largeur d'un bouton parmi `count` : côte à côte, ou dans la colonne de droite (les deux disciplines partagent une ligne).
-	local function buttonSize(count: number, half: boolean?): UDim2
+	-- Largeur d'un bouton parmi `count` : côte à côte, ou dans la colonne de droite (applyLow).
+	local function buttonSize(count: number): UDim2
 		if low then
-			return if half then UDim2.new(0.5, -2, 0, 44) else UDim2.new(1, 0, 0, 44)
+			return UDim2.new(1, 0, 0, 44) -- largeur posée par applyLow
 		end
 		return UDim2.new(1 / count, -4, 1, 0)
 	end
@@ -231,7 +246,7 @@ function TutorialView.build(ctx, tutorial, env)
 
 	local primary: GuiButton? = nil -- bouton principal affiché (Commencer, première discipline, Suivant)
 	local wantsFocus = false -- étape sans geste à faire : la manette peut sélectionner le bouton principal
-	local suppressed = false -- carte masquée (récapitulatif de descente à l'écran)
+	local suppressed = false -- carte masquée (récapitulatif de descente, course, résultat)
 	local localPlayer = Players.LocalPlayer
 	local function dropFocus()
 		if GuiService.SelectedObject and GuiService.SelectedObject:IsDescendantOf(gui) then
@@ -314,8 +329,8 @@ function TutorialView.build(ctx, tutorial, env)
 			ctx.t(if wantsFocus and localPlayer:GetAttribute("Ski_Riding") ~= true then "ui.tuto.select_pad.hint" elseif v.canContinue then "ui.tuto.next_pad.hint" else "ui.tuto.skip_pad.hint")
 		title.Text = (if low and v.id ~= "discipline" then ("%d/%d · "):format(v.index, v.total) else "") .. ctx.t(v.titleKey)
 		body.Text = ctx.t(v.bodyKey)
-		setLayout(true, v.hint ~= nil and not v.info)
-		hint.Text = if v.hint then hintText(step) else ""
+		setLayout(true, v.done or (v.hint ~= nil and not v.info))
+		hint.Text = if v.done then ctx.t("ui.tuto.good.hint") elseif v.hint then hintText(step) else ""
 		local fraction = if v.total > 0 then v.index / v.total else 0
 		if fraction ~= lastFraction then
 			barCtl.set(fraction, lastFraction >= 0)
@@ -333,15 +348,42 @@ function TutorialView.build(ctx, tutorial, env)
 			if v.canContinue then
 				count += 1
 			end
+			if v.try then
+				count += 1
+			end
 			local width = buttonSize(count)
 			local order = 0
+			local try = v.try
+			if try then
+				-- course proposée : même demande que l'écran Jouer ; acceptée, l'étape passe seule ; refusée, un message et rien ne bloque
+				order += 1
+				local track = TracksConfig.get(try.track)
+				local go
+				go = W.button(ctx, buttons, {
+					text = ctx.t("ui.tuto.try.btn", { name = if track then ctx.t(track.nameKey) else "?" }),
+					kind = "gold",
+					sizeUDim = width,
+					order = order,
+					name = "Try",
+					onClick = function()
+						W.setDisabled(go, true)
+						task.delay(TRY_UNLOCK, function()
+							if go.Parent then
+								W.setDisabled(go, false)
+							end
+						end)
+						env.try(try.track, try.mode)
+					end,
+				})
+				primary = go
+			end
 			if v.id == "discipline" then
 				for _, d in { "ski", "snowboard" } do
 					order += 1
 					local pick = W.button(ctx, buttons, {
 						text = ctx.t("ui.discipline." .. d .. ".btn"),
 						kind = "gold",
-						sizeUDim = buttonSize(count, true),
+						sizeUDim = buttonSize(count),
 						order = order,
 						name = "Discipline_" .. d,
 						onClick = function()
@@ -355,7 +397,7 @@ function TutorialView.build(ctx, tutorial, env)
 				order += 1
 				local nextButton = W.button(ctx, buttons, {
 					text = ctx.t("ui.common.next.btn"),
-					kind = "gold",
+					kind = if v.try then nil else "gold",
 					sizeUDim = width,
 					order = order,
 					name = "Next",
@@ -427,12 +469,15 @@ function TutorialView.build(ctx, tutorial, env)
 
 	local view = { gui = gui }
 	view.refresh = refresh
-	-- Récapitulatif de descente à l'écran : la carte du tutoriel s'efface, sans changer d'étape.
+	-- Récapitulatif de descente, course ou résultat à l'écran : la carte du tutoriel s'efface, sans changer d'étape.
 	function view.setSuppressed(on: boolean)
 		if suppressed ~= on then
 			suppressed = on
 			refresh()
 		end
+	end
+	function view.isShown(): boolean
+		return card.Visible
 	end
 	function view.destroy()
 		for _, connection in connections do

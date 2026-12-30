@@ -3,7 +3,8 @@
 -- compétitions côté client). Remplie par GlisseClient ; lecture seule pour les autres modules.
 --
 --   GlisseRuntime.events:connect(function(event, state) ... end)  (Shared.Signal du socle)
---       event.type ∈ takeoff | land | jump | crash | getup | collide | nan_recovered | chrono_start | chrono_finish
+--       event.type ∈ takeoff | land | jump | crash | getup | collide | nan_recovered | chrono_start | chrono_finish | trick
+--       trick : trick (figure réussie, GlisseTricks : spin, flips, grab, grind)
 --       land : airTime, airYaw (rotation cumulée, rad), impact, misalign, switch, quality (0..1)
 --   GlisseRuntime.getState()      -> état GlissePhysics courant (ne pas modifier) ou nil
 --   GlisseRuntime.getDiscipline() -> "ski" | "snowboard" | "none"

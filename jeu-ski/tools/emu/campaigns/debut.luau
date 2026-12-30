@@ -134,7 +134,12 @@ return {
 			ctx:step("carte du tutoriel masquée pendant le récapitulatif", not shown(ctx:findGui(pl, "Card", guiOf("SkiTutorial"))))
 			ctx:run(7)
 			ctx:step("récapitulatif refermé, carte du tutoriel revenue", shown(ctx:findGui(pl, "Card", guiOf("SkiTutorial"))))
-			local n = tonumber(string.match(stepText(), "(%d+)/12"))
+			-- leçons pas encore lues (2,5 s chacune au plus) : elles passent seules
+			local n
+			ctx:waitFor(function()
+				n = tonumber(string.match(stepText(), "(%d+)/12"))
+				return n ~= nil and n >= 9
+			end, 8)
 			ctx:step("tutoriel après la descente (étape ≥ 9)", n ~= nil and n >= 9, stepText())
 			ctx:step("aucune erreur", #ctx:errorsSince(mark) == 0)
 		end)

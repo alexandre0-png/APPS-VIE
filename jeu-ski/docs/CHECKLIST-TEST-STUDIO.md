@@ -30,6 +30,9 @@ Les règles du jeu (achats, sauvegarde, saison, courses, bataille, freestyle, re
 - [ ] Bas de la « Descente du Lac », tout droit après l'arrivée : lac gelé, rive naturelle, on glisse dessus.
 - [ ] Lieux à découvrir : belvédères de bois, feux de camp allumés, cabane de la Combe Secrète, sommet balisé ; écriteaux lisibles.
 - [ ] Écran Jouer, seul : modes de bataille grisés avec le nombre de joueurs qui manquent.
+- [ ] Premiers pas : au Petit Pas, les cartes « Tourner », « Freiner », « Finir » se lisent sans se bousculer et disent « Bien joué ! » ; à l'étape 10, « Essayer La Prairie » lance la course. Ensuite, une ligne en haut de l'écran dit quoi faire : elle est discrète, lisible et ne gêne pas la vue (téléphone debout et couché). Elle se coupe dans Paramètres > Accessibilité.
+- [ ] Snowpark, compte de moins de 3 figures : l'indice donne les bonnes touches (clavier, manette, doigt) et l'aide des touches revient jusqu'à la 3e figure.
+- [ ] Boutique : après un achat, « Équiper » puis « Équipé » sans que la carte change de place ; l'objet se voit sur le personnage.
 - [ ] Refuge du Sommet entier hors de la neige ; drapeaux des arènes sur mât d'acier.
 - [ ] Première course d'un nouveau profil : jamais plus de 2 messages à la fois à gauche, on a le temps de les lire ; « Niveau 3 !  Snowpark ouvert ! » tient sur la carte, sur PC et téléphone couché.
 - [ ] Toucher « Récompense du jour à récupérer… » ouvre l'écran Missions ; sur téléphone, ce message ne gêne pas le pouce gauche.

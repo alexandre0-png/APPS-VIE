@@ -63,6 +63,45 @@ function ShopModel.slotsWithEntries(items, entries): { string }
 	return out
 end
 
+-- Vue « Tous » : ce que le joueur peut acheter maintenant (non possédé, à sa portée, du moins cher au plus cher), puis le reste dans l'ordre du
+-- catalogue. Le tri est fait à l'ouverture de la liste, pas à chaque achat : la carte achetée reste sous le doigt.
+function ShopModel.affordableFirst(entries, coins: number)
+	local now, later = {}, {}
+	for _, e in entries do
+		table.insert(if not e.owned and e.price <= coins then now else later, e)
+	end
+	local rank = {}
+	for i, e in now do
+		rank[e.id] = i
+	end
+	table.sort(now, function(a, b)
+		if a.price ~= b.price then
+			return a.price < b.price
+		end
+		return rank[a.id] < rank[b.id]
+	end)
+	return table.move(later, 1, #later, #now + 1, now)
+end
+
+-- Remet `entries` dans l'ordre d'identifiants `order` (ordre affiché avant un achat ou un gain).
+function ShopModel.keepOrder(entries, order: { string })
+	local rank = {}
+	for i, id in order do
+		rank[id] = i
+	end
+	local out = table.clone(entries)
+	table.sort(out, function(a, b)
+		return (rank[a.id] or math.huge) < (rank[b.id] or math.huge)
+	end)
+	return out
+end
+
+-- Où porter un objet possédé : clé pour EquipItem, et vrai s'il est déjà porté.
+function ShopModel.wear(items, item, equipped: { [string]: string }): (string, boolean)
+	local row = { keys = items.Slots[item.slot].keys, equipped = equipped }
+	return ShopModel.equipKey(row, item.id), ShopModel.isEquipped(row, item.id) ~= nil
+end
+
 function ShopModel.filterBySlot(entries, slot: string?)
 	if not slot then
 		return entries

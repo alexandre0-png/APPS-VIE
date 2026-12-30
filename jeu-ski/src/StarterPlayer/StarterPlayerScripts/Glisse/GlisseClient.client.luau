@@ -777,6 +777,7 @@ hud = GlisseHud.new({ cfg = Config, controls = controls, onAction = onAction, Me
 tricks.onTrick = function(trick: any, info: any)
 	-- hors snowpark le serveur ne compte pas les figures : nom seulement, pas de chiffres trompeurs
 	hud:trickLanded(trick, info, session ~= nil and session.inPark == true)
+	Runtime.events:fire({ type = "trick", trick = trick }, session and session.state)
 end
 tricks.onComboBanked = function(value: number)
 	if not (session and session.inPark) then
@@ -958,6 +959,9 @@ local function checkContext(s: any, dt: number)
 		s.inZone = inTagged(Limits.NoGlideTag, feet)
 		-- snowpark (zone où le serveur compte les figures) : chiffres de score affichés seulement là
 		s.inPark = inTagged(Config.freestyle.zoneTag, feet)
+		if player:GetAttribute("Ski_InPark") ~= s.inPark then
+			player:SetAttribute("Ski_InPark", s.inPark) -- lu par UIController : aide des touches et indice de figures
+		end
 		s.zoneTick = true
 	end
 	local reason = contextOf(s)

@@ -5,7 +5,7 @@ local RunService = game:GetService("RunService")
 
 local GlisseBridge = {}
 
--- env : { setSpeed(studsPerSecond), setDiscipline(d), startTimer(), finishTimer(seconds), notify(action), isFreeMode() }
+-- env : { setSpeed(studsPerSecond), setDiscipline(d), startTimer(), finishTimer(seconds), notify(action), trick(figure), isFreeMode() }
 function GlisseBridge.start(env)
 	task.spawn(function()
 		local glisse = script.Parent.Parent:WaitForChild("Glisse", 20)
@@ -36,20 +36,17 @@ function GlisseBridge.start(env)
 				env.notify("finish_run") -- ligne d'arrivée franchie (tutoriel)
 			elseif event.type == "jump" then
 				env.notify("jump")
+			elseif event.type == "trick" and env.trick then
+				env.trick(event.trick)
 			end
 		end)
 		local published: any = nil
-		-- Lecture de l'état à chaque image : vitesse, discipline, détection virage / freinage pour le tutoriel.
+		-- Lecture de l'état à chaque image : vitesse, discipline. Les gestes du tutoriel (virer, freiner) n'en viennent PAS : une image de
+		-- carving en ajustant son cap validait la leçon. GlisseClient les annonce quand la commande est tenue (GlisseClientRules).
 		RunService.Heartbeat:Connect(function()
 			local state = Runtime.getState()
 			if state and type(state.speed) == "number" then
 				env.setSpeed(state.speed)
-				if state.carving or state.skidding then
-					env.notify("turn")
-				end
-				if state.plowing then
-					env.notify("brake")
-				end
 			end
 			-- publiée seulement quand elle CHANGE : republier à chaque image effaçait une demande faite en l'air ou à terre, en attente de réception
 			local discipline = Runtime.getDiscipline()

@@ -774,10 +774,10 @@ GlisseConfig.menuBrake = {
 GlisseConfig.tutorial = {
 	turnInput = 0.5, -- |virage| minimal
 	turnMinSpeed = 4, -- studs/s
-	turnHold = 0.4, -- s maintenus
+	turnHold = 0.4, -- s au-dessus du seuil : environ 0,5 s de geste avec la montée de la commande (une brève interruption ne remet pas à zéro)
 	brakeInput = 0.5,
 	brakeMinSpeed = 2,
-	brakeHold = 0.3,
+	brakeHold = 0.4,
 	renotify = 1.0, -- s entre deux notifications d'un même geste
 }
 

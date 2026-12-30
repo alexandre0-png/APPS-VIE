@@ -49,6 +49,22 @@ local function kick(player: Player, localeKey: string)
 end
 
 -- Vue publique envoyée au client (jamais le journal ni les reçus).
+-- Pistes déjà courues (carnet de records de Compétitions, clés « piste:mode ») : identifiants seulement, sans les temps.
+local function racedTracks(stats: any): { string }
+	local out, seen = {}, {}
+	local records = if type(stats) == "table" then stats.records else nil
+	if type(records) == "table" then
+		for key in records do
+			local id = if type(key) == "string" then string.match(key, "^([^:]+):") else nil
+			if id and not seen[id] then
+				seen[id] = true
+				table.insert(out, id)
+			end
+		end
+	end
+	return out
+end
+
 local function publicSnapshot(player: Player)
 	local data = core:get(keyOf(player))
 	if not data then
@@ -60,6 +76,7 @@ local function publicSnapshot(player: Player)
 		equipped = data.equipped,
 		progression = data.progression,
 		settings = data.settings,
+		racedTracks = racedTracks(data.stats),
 	}
 end
 

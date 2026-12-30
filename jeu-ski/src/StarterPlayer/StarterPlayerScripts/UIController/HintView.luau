@@ -9,6 +9,7 @@ local TweenService = game:GetService("TweenService")
 local UI = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("UI"))
 local HintModel = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UI"):WaitForChild("HintModel"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
+local State = require(script.Parent:WaitForChild("State"))
 local W = require(script.Parent:WaitForChild("Widgets"))
 
 local HintView = {}
@@ -23,8 +24,9 @@ function HintView.build(ctx, model, env)
 		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 	}, Players.LocalPlayer:WaitForChild("PlayerGui"))
 
-	local width = math.min(ctx.px(460), math.floor(workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize.X * 0.8 or 460))
-	local height = ctx.px(86)
+	-- Téléphone : au moins 380 × 58 px (bornés par l'écran), sinon les textes de trois lignes étaient coupés à la police minimale.
+	local width = math.min(math.max(ctx.px(460), 380), math.floor(workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize.X * 0.9 or 460))
+	local height = math.max(ctx.px(86), 58)
 	local group = W.create("CanvasGroup", {
 		Name = "Hint",
 		AnchorPoint = Vector2.new(0.5, 0),
@@ -67,7 +69,7 @@ function HintView.build(ctx, model, env)
 		if env.onShown then
 			env.onShown(id)
 		end
-		text.Text = ctx.t(def.key)
+		text.Text = ctx.t(if def.keys then def.keys[State.platform] or def.key else def.key)
 		icon.Image = Theme.image(def.icon or "icon_help")
 		group.Visible = true
 		ctx.sound("toast")
@@ -117,6 +119,9 @@ function HintView.build(ctx, model, env)
 	end)
 
 	local view = { gui = gui }
+	function view.isShown(): boolean
+		return group.Visible
+	end
 	function view.destroy()
 		conn:Disconnect()
 		gui:Destroy()

@@ -155,6 +155,7 @@ scénario. Hors de `check-game.sh` (trop long) : à lancer avant une publication
 | `boutique`, `saison`, `saison_bascule`, `sauvegarde` | reçus rejoués, pannes DataStore, remboursement, minuit, fin de saison, deux serveurs concurrents |
 | `vie`, `r6`, `ressenti` | emotes, mort, réapparition, retour ; avatars R6 et sans `Root` ; un seul écrivain par articulation |
 | `debut` | première session complète : tutoriel, repère suivi du village au tapis « Le Petit Pas », première descente, récapitulatif, prime, écran Jouer |
+| `premiers_pas` | première descente guidée au clavier, téléphone couché et debout, manette : chaque leçon (tourner, freiner, finir) visible au moins 2,5 s et validée par un geste tenu, descente finie sans aucun geste, contre-la-montre de l'étape 10 |
 | `peripheriques` | clavier, téléphone portrait et paysage, manette : 10 écrans audités, descente avec leurs commandes |
 
 ## 4. Résultats
