@@ -53,8 +53,8 @@ return {
 
 	features = {},
 	zones = {
-		{ id = "moguls1", kind = "moguls", s0 = 300, s1 = 450, lat0 = -20, lat1 = 8, roughness = 1.6 },
-		{ id = "moguls2", kind = "moguls", s0 = 720, s1 = 860, lat0 = -8, lat1 = 20, roughness = 1.6 },
+		{ id = "moguls1", kind = "moguls", s0 = 280, s1 = 460, lat0 = -20, lat1 = 8, roughness = 2.8 },
+		{ id = "moguls2", kind = "moguls", s0 = 650, s1 = 850, lat0 = -8, lat1 = 20, roughness = 2.8 },
 	},
 
 	objectives = {

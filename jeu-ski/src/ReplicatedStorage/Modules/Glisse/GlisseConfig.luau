@@ -493,6 +493,7 @@ GlisseConfig.trackZones = {
 		{ minIntensity = 0.5, snow = "profonde" },
 		{ minIntensity = 0, snow = "poudreuse" },
 	},
+	moguls = { { minIntensity = 0, snow = "bosselee" } },
 }
 GlisseConfig.trackZoneMargin = 4 -- studs ajoutés aux boîtes englobantes des zones (tolérance de projection)
 

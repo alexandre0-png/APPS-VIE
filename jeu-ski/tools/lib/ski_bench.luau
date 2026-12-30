@@ -24,19 +24,31 @@ local function heightFn(prep: any): (number, number) -> number
 		worldEntries = Entries.build()
 	end
 	local entries = worldEntries :: { any }
+	local fields = false
+	for _, z in ipairs(prep.track.zones) do
+		fields = fields or z.kind == "moguls"
+	end
 	return function(x, z)
-		local h = WorldField.heightAt(entries, x, z)
-		return if h then h else 0
+		local h = WorldField.heightAt(entries, x, z) or 0
+		if fields then -- bosses telles que le moteur les restitue
+			local pr = TrackKit.project(prep, x, z)
+			local zone = TrackKit.zoneAt(prep.track, pr.s, pr.lateral)
+			if zone and zone.kind == "moguls" then
+				h -= TrackKit.mogulOffset(zone, pr.s, pr.lateral) * (1 - TrackKit.MOGUL.engine)
+			end
+		end
+		return h
 	end
 end
 
 -- Retourne { time, finished, crashes, maxSpeed, avgSpeed }.
-function Bench.run(track: any, discipline: string, assist: boolean?, targetSpeed: number?): any
+function Bench.run(track: any, discipline: string, assist: boolean?, targetSpeed: number?, lateral: number?): any
 	local prep = TrackKit.prepare(track, 2)
 	local f = heightFn(prep)
 	local snowAt = function(pos: any): string
 		local pr = TrackKit.project(prep, pos.X, pos.Z)
-		return if TrackKit.zoneAt(track, pr.s, pr.lateral) then "poudreuse" else "damee"
+		local zone = TrackKit.zoneAt(track, pr.s, pr.lateral)
+		return if not zone then "damee" elseif zone.kind == "moguls" then "bosselee" else "poudreuse"
 	end
 	local sample = Terrain.fromHeight(Config, f, snowAt)
 	local ctx = Physics.newContext(Config, V, discipline, assist or false)
@@ -50,11 +62,13 @@ function Bench.run(track: any, discipline: string, assist: boolean?, targetSpeed
 	local t, crashes, maxSpeed, sum, n, finished = 0, 0, 0, 0, 0, false
 	local limit = math.max(240, track.avgTimeSec * 6)
 	local lastS = 0
+	-- champ de bosses : temps passé dedans et en l'air, stabilité la plus basse, chutes
+	local mogul = { time = 0, air = 0, stability = 1, crashes = 0, height = 0 }
 	while t < limit do
 		local pr = TrackKit.project(prep, s.pos.X, s.pos.Z)
 		lastS = pr.s
 		-- cible : point de l'axe 22 studs devant (+ vitesse), pilote proportionnel sur l'erreur de cap
-		local ahead = TrackKit.pointAt(prep, pr.s + 18 + s.speed * 0.35)
+		local ahead = if lateral then TrackKit.worldPoint(prep, pr.s + 18 + s.speed * 0.35, lateral) else TrackKit.pointAt(prep, pr.s + 18 + s.speed * 0.35)
 		local desired = Physics.yawOf(V.new(ahead.x - s.pos.X, 0, ahead.z - s.pos.Z))
 		local steer = math.clamp(Physics.wrapAngle(s.yaw - desired) * 2.2, -1, 1)
 		local inp = {
@@ -63,9 +77,18 @@ function Bench.run(track: any, discipline: string, assist: boolean?, targetSpeed
 			brake = if s.speed > target + 15 then 0.6 else 0,
 			jump = false,
 		}
+		local z = TrackKit.zoneAt(track, pr.s, pr.lateral)
+		local inMogul = z ~= nil and z.kind == "moguls"
+		if inMogul then
+			mogul.time += dt
+			mogul.air += if s.grounded then 0 else dt
+			mogul.stability = math.min(mogul.stability, s.stability or 1)
+			mogul.height = math.max(mogul.height, s.pos.Y - f(s.pos.X, s.pos.Z))
+		end
 		for _, e in Physics.step(ctx, s, inp, sample, dt) do
 			if e.type == "crash" then
 				crashes += 1
+				mogul.crashes += if inMogul then 1 else 0
 			end
 		end
 		if s.crashed then
@@ -80,7 +103,7 @@ function Bench.run(track: any, discipline: string, assist: boolean?, targetSpeed
 			break
 		end
 	end
-	return { time = t, finished = finished, crashes = crashes, maxSpeed = maxSpeed, avgSpeed = sum / math.max(n, 1), progress = lastS / prep.length, length = prep.length }
+	return { time = t, finished = finished, crashes = crashes, maxSpeed = maxSpeed, avgSpeed = sum / math.max(n, 1), progress = lastS / prep.length, length = prep.length, mogul = mogul }
 end
 
 return Bench

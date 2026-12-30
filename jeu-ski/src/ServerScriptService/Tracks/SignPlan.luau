@@ -54,7 +54,7 @@ export type Sign = {
 local LEAD = 45 -- studs avant le danger
 local TURN_MIN_ANGLE = 0.12 -- rad de changement de cap sur 24 studs (rayon <= 200 studs)
 local TURN_SPACING = 110
-local LIMIT_SPACING = 150
+local LIMIT_SPACING = 300
 
 function SignPlan.forTrack(prep: any, TrackKit: any): { Sign }
 	local track = prep.track
@@ -147,25 +147,19 @@ function SignPlan.forTrack(prep: any, TrackKit: any): { Sign }
 		s += 8
 	end
 
-	-- Limites de zone : avertissement régulier sur chaque bord.
-	local ls = 60.0
+	-- Limites de zone : rappel espacé, un bord sur deux. Les piquets de limite (Shared/PoleKit) marquent déjà le bord en continu ; un panneau
+	-- tous les 150 studs de chaque côté couvrait la montagne de carrés orange.
+	local ls, left = 60.0, true
 	while ls < prep.length do
 		table.insert(out, {
-			id = ("limitL_%d"):format(ls),
+			id = ("limit%s_%d"):format(if left then "L" else "R", ls),
 			kind = "limit",
 			s = ls,
-			lateral = -b.playableHalfWidth,
+			lateral = if left then -b.playableHalfWidth else b.playableHalfWidth,
 			label = "Limite de zone",
 			labelKey = "sign.limit",
 		})
-		table.insert(out, {
-			id = ("limitR_%d"):format(ls),
-			kind = "limit",
-			s = ls,
-			lateral = b.playableHalfWidth,
-			label = "Limite de zone",
-			labelKey = "sign.limit",
-		})
+		left = not left
 		ls += LIMIT_SPACING
 	end
 	return out

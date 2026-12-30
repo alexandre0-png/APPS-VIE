@@ -314,6 +314,18 @@ function TrackKit.zoneAt(track: any, s: number, lateral: number): any?
 	return nil
 end
 
+-- Champ de bosses : bosses en quinconce, comme celles que creusent les virages des skieurs. `zone.roughness` = hauteur du creux au sommet.
+-- Entre deux colonnes de bosses, une ligne presque plate : la ligne du bon skieur. Longueur d'onde de 26 studs : au pas de ski (≤ 50 studs/s)
+-- les skis restent au contact (gravité de glisse 120) ; plus vite, on décolle de bosse en bosse. Les bords s'effacent sur MOGUL.edge studs.
+-- `engine` : part de cette amplitude qui subsiste dans le terrain du moteur (voxels de 4 studs), mesurée par tools/reel/bosses.luau.
+local MOGUL = { along = 26, across = 16, edge = 6, engine = 0.55 }
+TrackKit.MOGUL = MOGUL
+function TrackKit.mogulOffset(zone: any, s: number, lateral: number): number
+	local fade = smooth((s - zone.s0) / MOGUL.edge) * smooth((zone.s1 - s) / MOGUL.edge) * smooth((lateral - zone.lat0) / MOGUL.edge) * smooth((zone.lat1 - lateral) / MOGUL.edge)
+	local u, v = (s - zone.s0) * 2 * math.pi / MOGUL.along, (lateral - (zone.lat0 + zone.lat1) / 2) * 2 * math.pi / MOGUL.across
+	return zone.roughness / 2 * math.cos(u) * math.cos(v) * fade
+end
+
 -- Hauteur du terrain et matériau (nom d'Enum.Material) en (x,z). Fonction pure et déterministe.
 function TrackKit.heightAt(prep: Prepared, x: number, z: number): (number, string)
 	local h, mat = TrackKit.heightAndProjection(prep, x, z)
@@ -341,7 +353,10 @@ function TrackKit.heightAndProjection(prep: Prepared, x: number, z: number): (nu
 			h += featureOffset(f, pr.s, math.abs(pr.lateral))
 		end
 		local zone = TrackKit.zoneAt(track, pr.s, pr.lateral)
-		if zone then
+		if zone and zone.kind == "moguls" then
+			h += TrackKit.mogulOffset(zone, pr.s, pr.lateral) + (TrackKit.noise(x, z, track.seed + 7, 9) - 0.5) * 0.3
+			mat = "Mogul" -- neige quelle que soit la pente : le flanc d'une bosse n'est pas un rocher (TerrainPlan.shade)
+		elseif zone then
 			h += (TrackKit.noise(x, z, track.seed + 7, 5) - 0.5) * zone.roughness
 		elseif d <= b.pisteHalfWidth and track.groomed ~= false then
 			-- piste damée : bandes de 12 studs alternées le long de l'axe (« corduroy » de la dameuse) ; `groomed = false` (noires, freeride) : neige non damée

@@ -95,6 +95,9 @@ function TerrainPlan.shade(base: string, slopeDeg: number, ix: number, iz: numbe
 		end
 		return "Rock" -- piste anormalement raide : ne devrait pas arriver (validé par TrackKit.MAX_SLOPE), sécurité visuelle
 	end
+	if base == "Mogul" then
+		return "Snow"
+	end
 	if base == "Rock" then
 		return if slopeDeg > slateFrom then "Slate" else "Rock"
 	end

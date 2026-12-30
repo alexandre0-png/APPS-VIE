@@ -47,7 +47,14 @@ check("panneau avant la bosse", byId.hz_bump1 ~= nil and byId.hz_bump1.s < 160 -
 check("panneau avant le saut", byId.hz_jump1 ~= nil and byId.hz_jump1.s < 480)
 check("panneau avant la neige profonde, côté de la zone (droite)", byId.hz_powder1 ~= nil and byId.hz_powder1.s < 960 and byId.hz_powder1.lateral > 0)
 check("virages signalés", (kinds.turn or 0) >= 3)
-check("limites signalées des deux côtés", (kinds.limit or 0) >= 2 * math.floor(prep.length / 150))
+local limits = { L = 0, R = 0 }
+for _, l in ipairs(signs) do
+	if l.kind == "limit" then
+		local side = if l.lateral < 0 then "L" else "R"
+		limits[side] += 1
+	end
+end
+check("limites rappelées sur les deux bords, au plus tous les 300 studs", limits.L >= 1 and limits.R >= 1 and limits.L + limits.R >= math.floor(prep.length / 300))
 check("panneaux de piste bleue : glyphe ■", byId.start.glyph == "■")
 
 -- Le panneau d'un virage à droite est placé côté gauche (extérieur) et inversement.
