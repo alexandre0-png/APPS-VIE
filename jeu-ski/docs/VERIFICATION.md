@@ -18,7 +18,7 @@ Tests de mutation faits à la main : retirer le contrôle de verrou à la sauveg
 NON TESTÉ (Studio / serveur live requis) : colle Roblox (`init.luau` des services, `Main.server.luau`, `PerfReporter.client.luau`), vrai DataStore (latence, budgets, UpdateAsync concurrent entre serveurs réels), réplication/propriété réseau pour l'anti-triche, kicks et messages localisés, BindToClose réel, perf à 40-100 joueurs.
 
 ## État de l'intégration (claude/ski-integration 7ca37fe, 2026-12-17)
-`scripts/check-game.sh jeu-ski` : vert, 113 contrôles (stylua, selene, rojo build, suites Lune). Build figé actuel : `build/SkiSnowBattle_9186a5f.rbxl`.
+`scripts/check-game.sh jeu-ski` : vert, 113 contrôles (stylua, selene, rojo build, suites Lune). Build figé actuel : `build/SkiSnowBattle_34eeb81.rbxl`.
 Démarrage à froid (`tests/cold_start.luau`) : les 15 services de Main démarrent avec leur vrai code ; 8 joueurs entrent, agissent puis partent sans laisser d'état.
 
 **Publiée :** version 4 de la place 89525919353800 (2026-12-17), code `claude/ski-integration` 3e5342c3, build `SkiSnowBattle_b965167.rbxl` (identique au rojo build, retiré de build/ depuis : récupérable dans l'historique git). Expérience PRIVÉE ; produits en vente. Publication faite par Pilotage sur ordre de l'utilisateur.
@@ -159,6 +159,14 @@ Version 31, code b965167. Exécuté sur de vrais serveurs Roblox (Open Cloud) : 
 **KO restants, intermittents** : `freestyle/libre2` et `r6/figures`. Le pilote simulé zigzague à grande vitesse et manque parfois les tremplins ; les mêmes scénarios passent sur d'autres essais du même code (freestyle : 4 sur 4 lors de la comparaison de hauteur). Cause exacte du zigzag non établie. À juger en Studio : prendre les trois tremplins du Park avec une saisie.
 **Corrigé grâce à ces campagnes** : neige dans la gare haute de la télécabine ; premier tremplin du Park sous le seuil de notation ; boîte `box2` percutée de face après le troisième tremplin.
 **NON vérifié (Studio requis)** : image, images par seconde, coût des branches transparentes sur mobile, glisse, animations.
+
+### Version 63 (2026-12-30, privée, code 34eeb81)
+**Exécuté** : 179 contrôles ; 25 campagnes, 191 scénarios OK, 0 KO (course, debut et premiers_pas rejouées sur l'état final) ; vrai serveur, version 63 : 18 pistes sans trou, 39 trajets à pied, 353 modules sans erreur.
+**Changé depuis la 55** : audit mesuré du premier quart d'heure, 11 constats corrigés (missions perdues à minuit, pastille, faux échecs, licences annoncées, objectif après le tutoriel, bataille à 1-3 joueurs, touches au snowpark, premier achat, leçons, distances, rafale de messages) ; une seule carte en fin de course ; patineurs, rochers et filets du freeride, lac gelé, scènes des lieux à découvrir, fontaine gelée.
+**Relecture sécurité** : environ 6 100 versements simulés (deux serveurs, pannes, retour à l'ancienne version), aucun double, aucune perte ; 3 défauts faibles corrigés.
+**Émulateur corrigé** : arrivée et départ des autres joueurs chez le client ; modèles `Persistent` posés après coup (portes de chrono).
+**Tests modifiés** : `onboarding` et la campagne `debut` laissent aux leçons le temps de s'afficher ; `perf_mobile` garde le meilleur de deux chronométrages.
+**NON vérifié (Studio requis)** : image, images par seconde, glisse, animations, bataille à plusieurs vrais joueurs, manette et téléphone réels.
 
 ### Version 55 (2026-12-30, privée, code 9186a5f)
 **Exécuté** : 173 contrôles ; 24 campagnes, 186 scénarios OK, 0 KO ; vrai serveur, version 55 : 18 pistes sans trou, 38 trajets à pied, 346 modules sans erreur, congères, pieds du mobilier et bosses mesurés.

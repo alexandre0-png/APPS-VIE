@@ -1,6 +1,6 @@
 # Checklist unique du premier test dans Roblox Studio
 
-Ski & Snow Battle, branche `claude/ski-jeu3`, place `build/SkiSnowBattle_9186a5f.rbxl` (ou plus récente). Le monde a été construit sur un vrai serveur Roblox (`docs/EXECUTION-REELLE.md` §0), mais **ni l'image, ni la fluidité, ni la glisse n'ont été vues** : chaque case se coche sur le résultat réellement observé.
+Ski & Snow Battle, branche `claude/ski-jeu3`, place `build/SkiSnowBattle_34eeb81.rbxl` (ou plus récente). Le monde a été construit sur un vrai serveur Roblox (`docs/EXECUTION-REELLE.md` §0), mais **ni l'image, ni la fluidité, ni la glisse n'ont été vues** : chaque case se coche sur le résultat réellement observé.
 Cette liste remplace les checklists Studio de `CHECKLIST-PLAYTEST-COMPETITIONS.md`, `UI-KIT.md`, `GLISSE.md`, `BOUTIQUE.md`, `AMBIANCE-STUDIO.md`, `PLAN-STATION.md` (§8, §11), `PERF.md`, `VERIFICATION.md`, `INTERFACES.md` et `RESSENTI_GLISSE.md`. Pour le détail visuel des 6 ambiances, voir le tableau de `AMBIANCE-STUDIO.md`.
 
 En cas d'échec, noter : section et numéro de la case, appareil émulé, langue, texte exact de l'erreur rouge (Output ou F9), et prendre une capture.
