@@ -105,7 +105,11 @@ return {
 				gone.Parent = parent
 			end)
 			ctx:run(1)
-			ctx:step("streaming : rendue à la sortie, masquée au retour", released and P(gone).LocalTransparencyModifier == 1, ("rendue %s, puis %s"):format(tostring(released), tostring(P(gone).LocalTransparencyModifier)))
+			ctx:step(
+				"streaming : rendue à la sortie, masquée au retour",
+				released and P(gone).LocalTransparencyModifier == 1,
+				("rendue %s, puis %s"):format(tostring(released), tostring(P(gone).LocalTransparencyModifier))
+			)
 		end)
 
 		ctx:section("equipement", "équipement des autres joueurs : petites pièces masquées au-delà de 90 studs, casque et skis gardés", function()
@@ -201,7 +205,11 @@ return {
 						end
 					end
 				end
-				ctx:step(("qualité %d : figurants présents, en mouvement et d'un seul tenant"):format(q), #people > 0 and moved > 0 and broken == 0, ("%d figurants, %d/%d images en mouvement, %d disloqués"):format(#people, moved, frames, broken))
+				ctx:step(
+					("qualité %d : figurants présents, en mouvement et d'un seul tenant"):format(q),
+					#people > 0 and moved > 0 and broken == 0,
+					("%d figurants, %d/%d images en mouvement, %d disloqués"):format(#people, moved, frames, broken)
+				)
 			end
 		end)
 

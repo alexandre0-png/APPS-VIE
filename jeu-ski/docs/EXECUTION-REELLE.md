@@ -32,6 +32,7 @@ REEL_VERSION=<n°> python3 tools/roblox_reel.py tools/reel/monde.luau 290
 | `congeres` | congères du village (`Shared/SnowPiles`, `Terrain:FillBall`) et neige au travers des pavés | 114 congères de 0,5 à 2,6 studs ; 0 point sur 6 104 au travers (786 au premier réglage, vert dans l'émulateur). `FillBall` : sommet à 0 → +0,7 stud, à 0,5 → +1,8, à 1 → +2,3 ; portée 5 à 7 studs |
 | `pieds` | écart entre le bas du mobilier et ce qui le porte | 0,5 stud de vide sous les lampadaires, bonshommes de neige et râteliers posés sur la neige ; corrigé, plus aucun objet au-dessus du sol |
 | `bosses` | champs de bosses du Mur des Bosses : creux au sommet réels | 2,1 et 2,4 studs pour 2,8 demandés ; le moteur garde 55 % de l'amplitude (longueur d'onde 26 × 16 studs), corrélation 0,93-0,95. `TrackKit.MOGUL.engine` porte ce facteur pour la simulation |
+| `rochers` | rochers des deux zones `rocks` du freeride (`Shared/RockPlan`) | 13 rochers, modèle posé et solide, base sous la neige sur tout le tour. Avant : panneaux et filets sans aucun rocher, filets posés en travers de la pente |
 | `modules` | chargement des modules partagés et serveur | 334 sur 334 sans erreur |
 | `rig`, `rig2`, `rig3` | squelette des avatars actuels | R15 : `AnimationConstraint` ; R6 : `Motor6D` |
 

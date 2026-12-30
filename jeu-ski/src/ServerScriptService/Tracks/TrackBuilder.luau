@@ -12,6 +12,7 @@ local TrackKit = require(Shared:WaitForChild("TrackKit")) :: any
 
 local SignBuilder = require(script.Parent:WaitForChild("SignBuilder")) :: any
 local ParkBuilder = require(script.Parent:WaitForChild("ParkBuilder")) :: any
+local RockBuilder = require(script.Parent:WaitForChild("RockBuilder")) :: any
 local SECTION = 150 -- longueur (s) d'un tronçon de décor/repères
 
 local TrackBuilder = {}
@@ -210,6 +211,7 @@ function TrackBuilder.build(trackId: string): Folder
 	buildMarkers(prep, root)
 	SignBuilder.buildTrack(prep, root)
 	SignBuilder.buildNets(prep, root)
+	RockBuilder.build(prep, root)
 	if track.lit then
 		SignBuilder.buildLamps(prep, root)
 	end

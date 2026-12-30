@@ -211,10 +211,17 @@ function SignBuilder.buildNets(prep: any, root: Folder)
 			local side = if (z.lat0 + z.lat1) / 2 >= 0 then 1 else -1
 			local count = 0
 			local s = z.s0
-			while s + 8 <= z.s1 and count < 14 do
-				local w = TrackKit.worldPoint(prep, s + 4, if side > 0 then z.lat0 - 2 else z.lat1 + 2)
-				local p = TrackKit.pointAt(prep, s + 4)
-				local gy = TrackKit.heightAt(prep, w.x, w.z)
+			local lateral = if side > 0 then z.lat0 - 2 else z.lat1 + 2
+			local function foot(at: number): Vector3
+				local w = TrackKit.worldPoint(prep, at, lateral)
+				return Vector3.new(w.x, (TrackKit.heightAt(prep, w.x, w.z)), w.z)
+			end
+			while s + 8 <= z.s1 and count < 16 do
+				-- panneau dans le sens de la descente, incliné comme la neige entre ses deux pieds (il était posé en travers, en escalier)
+				local from = foot(s)
+				local along = (foot(s + 8) - from).Unit
+				local across = along:Cross(Vector3.yAxis).Unit
+				local up = across:Cross(along).Unit
 				local net = Instance.new("Part")
 				net.Name = "Net"
 				net.Anchored = true
@@ -222,7 +229,7 @@ function SignBuilder.buildNets(prep: any, root: Folder)
 				net.CanQuery = false
 				net.CanTouch = false
 				net.Size = Vector3.new(8, 4, 0.3)
-				net.CFrame = CFrame.lookAt(Vector3.new(w.x, gy + 2, w.z), Vector3.new(w.x + p.tx, gy + 2, w.z + p.tz))
+				net.CFrame = CFrame.fromMatrix(from + along * 4 + up * 2, along, up)
 				net.Color = Color3.fromRGB(255, 120, 0)
 				net.Material = Enum.Material.Fabric
 				net.Transparency = 0.25
@@ -231,7 +238,7 @@ function SignBuilder.buildNets(prep: any, root: Folder)
 				CollectionService:AddTag(net, "DecorPlaceholder")
 				net.Parent = group
 				count += 1
-				s += 8
+				s += 8 * math.sqrt(along.X * along.X + along.Z * along.Z) -- longueur horizontale couverte : panneaux jointifs dans la pente
 			end
 		end
 	end
