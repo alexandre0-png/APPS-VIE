@@ -72,6 +72,7 @@ local function renderItems(container: Instance, ctx, env)
 	W.list(root, true, gap)
 
 	-- Solde (pièces formatées) -------------------------------------------------------------------
+	local short = ctx.profile.short == true
 	local headerH = ctx.size(40)
 	local header = W.frame(root, { Size = UDim2.new(1, 0, 0, headerH), LayoutOrder = 1, Name = "Balance" })
 	W.label(ctx, header, {
@@ -103,8 +104,13 @@ local function renderItems(container: Instance, ctx, env)
 	W.list(slotBar, false, gap)
 
 	local hintH = ctx.px(36)
-	W.label(ctx, root, { text = ctx.t("ui.shop.coins_only.hint"), size = 15, sizeUDim = UDim2.new(1, 0, 0, hintH), order = 3, name = "Hint" })
-	local used = headerH + barH + hintH + gap * 3 + pad * 2
+	local hint = W.label(ctx, root, { text = ctx.t("ui.shop.coins_only.hint"), size = 15, sizeUDim = UDim2.new(1, 0, 0, hintH), order = 3, name = "Hint" })
+	if short then
+		-- téléphone couché : la hauteur va aux objets (la liste n'en avait plus aucune) ; le solde reste affiché en haut du menu
+		hint.Visible, header.Visible = false, false
+		hintH, headerH = -gap, -gap
+	end
+	local used = headerH + barH + hintH + gap * 3
 	local listArea = W.frame(root, { Size = UDim2.new(1, 0, 1, -used), LayoutOrder = 4, Name = "ListArea" })
 	local list = W.scroll(listArea, { name = "Items" })
 	W.list(list, true, gap)
@@ -216,7 +222,7 @@ local function renderItems(container: Instance, ctx, env)
 		end
 		add("", ctx.t("ui.shop.all.btn"), ctx.size(96), 0)
 		for i, slot in ShopModel.slotsWithEntries(Items, entries) do
-			add(slot, ctx.t("slot." .. slot), ctx.size(150), i)
+			add(slot, ctx.t("slot." .. slot), math.max(ctx.size(150), W.SlotButtonMin), i)
 		end
 	end
 
@@ -415,6 +421,10 @@ function ShopScreen.render(container: Instance, ctx, env)
 	local root = W.frame(container, { Size = UDim2.fromScale(1, 1), Name = "ShopTabs" })
 	local pad = ctx.px(10)
 	local tabH = ctx.size(48)
+	-- Téléphone en portrait : quatre onglets de front ne laissaient pas 44 px chacun ; deux rangées de deux.
+	local twoRows = ctx.profile.compact and not ctx.profile.landscape
+	local tabGap = ctx.px(6)
+	local barH = if twoRows then tabH * 2 + tabGap else tabH
 	-- Bannière d'en-tête (rendu Blender) seulement si l'écran est assez haut ; absente si l'image manque (repli : rien).
 	local viewportY = if workspace.CurrentCamera then workspace.CurrentCamera.ViewportSize.Y else 720
 	local bannerH = ctx.px(72)
@@ -424,10 +434,13 @@ function ShopScreen.render(container: Instance, ctx, env)
 		banner.Size = UDim2.new(1, -pad * 2, 0, bannerH)
 	end
 	local top = if banner then bannerH + pad else 0
-	local offset = top + tabH + pad * 2
+	local offset = top + barH + pad * 2
 	local host = W.frame(root, { Size = UDim2.new(1, 0, 1, -offset), Position = UDim2.fromOffset(0, offset), Name = "TabHost" })
 	local closeTab: (() -> ())? = nil
 	local alive = true
+	-- Téléphone couché : une fenêtre d'onglet (aperçu sur le personnage) prend TOUT l'écran de la boutique, onglets compris.
+	local tabEnv = table.clone(env or {})
+	tabEnv.windowHost = if ctx.profile.short then container else nil
 
 	local function show(id: string)
 		if not alive then
@@ -439,7 +452,7 @@ function ShopScreen.render(container: Instance, ctx, env)
 		end
 		local renderer = TAB_RENDER[id] or TAB_RENDER.items
 		lastTab = if TAB_RENDER[id] then id else "items"
-		closeTab = renderer(host, ctx, env)
+		closeTab = renderer(host, ctx, tabEnv)
 	end
 
 	W.tabs(ctx, root, {
@@ -451,7 +464,9 @@ function ShopScreen.render(container: Instance, ctx, env)
 		},
 		current = lastTab,
 		height = tabH,
-		sizeUDim = UDim2.new(1, -pad * 2, 0, tabH),
+		columns = if twoRows then 2 else nil,
+		gap = tabGap,
+		sizeUDim = UDim2.new(1, -pad * 2, 0, barH),
 		position = UDim2.fromOffset(pad, pad + top),
 		name = "ShopTabBar",
 		onSelect = show,
@@ -466,7 +481,7 @@ function ShopScreen.render(container: Instance, ctx, env)
 			if bar and bar:IsA("GuiObject") then
 				bar.Position = UDim2.fromOffset(pad, pad)
 			end
-			local shifted = tabH + pad * 2
+			local shifted = barH + pad * 2
 			host.Position = UDim2.fromOffset(0, shifted)
 			host.Size = UDim2.new(1, 0, 1, -shifted)
 		end)

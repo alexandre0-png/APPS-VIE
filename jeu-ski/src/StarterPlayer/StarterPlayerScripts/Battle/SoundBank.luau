@@ -1,5 +1,6 @@
 -- SoundBank (client) : lecture de sons par CLÉ de Config/Sounds (ids dans Config/Sounds uniquement). Un son absent, d'id 0 ou
--- non approuvé par la modération est ignoré sans erreur. Instances Sound réutilisées (une par clé).
+-- non approuvé par la modération est ignoré sans erreur. Instances Sound réutilisées (une par clé), dans le SoundGroup « Effects »
+-- (curseur « Effets » des Paramètres).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
 
@@ -15,6 +16,11 @@ local function loadCatalog(): { [string]: any }
 		end
 	end
 	return {}
+end
+
+local function effectsGroup(): SoundGroup?
+	local g = SoundService:FindFirstChild("Effects")
+	return if g and g:IsA("SoundGroup") then g else nil
 end
 
 function SoundBank.new(parent: Instance?)
@@ -39,6 +45,9 @@ function SoundBank:play(key: string?): boolean
 		s.Looped = false
 		s.Parent = self.parent
 		self.instances[key] = s
+	end
+	if s.SoundGroup == nil then
+		s.SoundGroup = effectsGroup() -- rattachement paresseux : le groupe est créé par SettingsApply, parfois après le premier son
 	end
 	pcall(function()
 		s:Play()

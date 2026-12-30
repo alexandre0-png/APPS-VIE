@@ -51,6 +51,26 @@ for _, size in { { 800, 360 }, { 390, 844 }, { 712, 281 }, { 667, 317 }, { 844, 
 		end
 	end
 end
+-- Bouton de discipline : présent en glisse au doigt et à pied au doigt, jamais au clavier ; hors du bas centre (carte de vitesse officielle).
+for _, size in { { 712, 281 }, { 750, 311 }, { 390, 705 }, { 360, 582 }, { 1024, 710 }, { 740, 380 } } do
+	local w, h = size[1], size[2]
+	for _, mode in { "glisse", "pied" } do
+		local L = Layout.compute(Config, w, h, 126, { touch = mode == "glisse", finger = true })
+		local tag = string.format("%dx%d %s : discipline", w, h, mode)
+		check(tag .. " présente", L.disc ~= nil)
+		if L.disc then
+			check(tag .. " ≥ 44 px", L.disc.w >= 44 and L.disc.h >= 44, str(L.disc))
+			local speed = { x = w / 2 - 78, y = h - 71, w = 156, h = 65 } -- HudView « Speed », taille de texte 1,3
+			check(tag .. " / vitesse", not Layout.overlaps(L.disc, speed), str(L.disc))
+			for name, r in L do
+				check(tag .. " : " .. name .. " à l'écran", Layout.inside(r, w, h), str(r))
+				check(tag .. " / " .. name, name == "disc" or not Layout.overlaps(L.disc, r), str(L.disc) .. " " .. str(r))
+			end
+		end
+	end
+end
+check("clavier : pas de bouton de discipline", Layout.compute(Config, 1280, 720, 124, { help = true }).disc == nil)
+
 -- inset absurde (NaN, énorme) : borné, pas d'erreur
 local L = Layout.compute(Config, 800, 360, 0 / 0, { touch = true })
 check("inset NaN : valeur par défaut", L.panel.y >= 150)

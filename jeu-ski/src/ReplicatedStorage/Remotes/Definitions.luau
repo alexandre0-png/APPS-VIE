@@ -78,7 +78,7 @@ local Names = {
 	EquipItem = "EquipItem", -- Function (itemId, key?) équipement
 	UnequipSlot = "UnequipSlot", -- Function (key)
 	SaveOutfit = "SaveOutfit", -- Function (index) enregistre l'équipement actuel
-	ApplyOutfit = "ApplyOutfit", -- Function (index)
+	ApplyOutfit = "ApplyOutfit", -- Function (index) -> { ok, skipped, slots, colors = couleurs effectives après application }
 	PromptPurchase = "PromptPurchase", -- Event (kind, key) ouvre la fenêtre d'achat Roblox si le produit est en vente
 	SeasonClaimPast = "SeasonClaimPast", -- Function (clé "<saison>:<piste>:<palier>") récupère une récompense d'une saison terminée
 	SeasonClaim = "SeasonClaim", -- Function (track, tier) récupère une récompense

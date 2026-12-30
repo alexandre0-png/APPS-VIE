@@ -1,5 +1,5 @@
 -- UIController/SettingsApply : traduit les paramètres en effets réels côté client.
---  - volumes -> SoundGroups de SoundService (Music, Effects, Ambience, Voice, Announcer) ; l'Audio route ses sons dedans ;
+--  - volumes -> SoundGroups de SoundService (Effects, Ambience ; Music, Voice, Announcer : aucun son dedans, curseurs non affichés) ;
 --  - qualité 1..4, réduction d'effets, sensibilité, assistance, réduction de mouvements de caméra -> attributs du joueur
 --    local (Ski_*), lus par Glisse/Caméra/Effets sans dépendance directe ; qualité de rendu et post-traitements appliqués ici.
 local Lighting = game:GetService("Lighting")

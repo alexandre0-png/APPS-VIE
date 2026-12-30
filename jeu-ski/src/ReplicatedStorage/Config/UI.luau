@@ -35,9 +35,12 @@ UI.Layout = {
 	MinTouchSize = 56, -- côté minimal d'une cible tactile (px réels) ; appliqué après mise à l'échelle
 	MinPointerSize = 44, -- cible >= 44 px sur tous les appareils (ordre central)
 	CompactWidth = 900, -- en dessous : menu compact (liste étroite)
+	ShortHeight = 480, -- en dessous, en paysage (téléphone couché) : colonnes côte à côte, jamais empilées
 	NavButtonHeight = 64,
 	NavListWidth = 280,
 	NavListWidthCompact = 200,
+	NavListMaxPortrait = 120, -- px réels, téléphone debout : la liste ne grossit pas avec la taille du texte, l'écran affiché garde la largeur
+	NavListMinLandscape = 138, -- px réels, téléphone couché : « Équipement », « Classements » tiennent sans être coupés au milieu du mot
 	Gap = 8,
 	MinFont = 14, -- px réels minimum
 }
@@ -157,11 +160,8 @@ UI.Tutorial = {
 -- Paramètres joueur. kind : slider | toggle | choice. Sauvegardés par le serveur (voir INTERFACES : SetSetting).
 UI.Settings = {
 	Order = {
-		"volume_music",
 		"volume_sfx",
 		"volume_ambience",
-		"volume_voice",
-		"volume_announcer",
 		"camera_sensitivity",
 		"assist",
 		"reduce_effects",
@@ -175,7 +175,9 @@ UI.Settings = {
 	Groups = {
 		{
 			id = "audio",
-			keys = { "volume_music", "volume_sfx", "volume_ambience", "volume_voice", "volume_announcer" },
+			-- Musique, voix et annonceur n'ont AUCUN son dans le jeu : leurs curseurs ne sont pas affichés. Leur entrée de Spec reste
+			-- (valeurs déjà sauvegardées acceptées et relues) : remettre la clé ici et dans Order suffit quand ces sons existeront.
+			keys = { "volume_sfx", "volume_ambience" },
 		},
 		{ id = "controls", keys = { "camera_sensitivity", "assist" } },
 		{ id = "accessibility", keys = { "text_scale", "turn_assist", "camera_shake", "reduce_effects", "reduce_camera_motion" } },
@@ -195,6 +197,9 @@ UI.Settings = {
 		turn_assist = { kind = "toggle", default = false }, -- aide au virage : braquage borné et lissé (lu par la glisse : Ski_TurnAssist)
 		camera_shake = { kind = "toggle", default = true }, -- secousses de caméra ; faux = aucune secousse (lu par la glisse : Ski_CameraShake)
 		graphics_quality = { kind = "choice", options = { 1, 2, 3, 4 }, default = 3 },
+		-- Discipline choisie (boutons de l'Équipement, du tutoriel, du HUD, touches) : pas une ligne de l'écran Paramètres, et jamais
+		-- touchée par « Par défaut » (keepOnReset).
+		discipline = { kind = "choice", options = { "ski", "snowboard" }, default = "ski", keepOnReset = true },
 		weather_frost = { kind = "toggle", default = true }, -- givre d'écran en tempête (AmbienceController/FrostOverlay)
 	},
 	QualityNames = { "low", "medium", "high", "ultra" }, -- indices 1..4 -> clés ui.settings.quality_<nom>.btn

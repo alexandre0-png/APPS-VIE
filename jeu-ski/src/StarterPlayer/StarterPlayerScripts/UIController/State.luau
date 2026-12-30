@@ -20,7 +20,7 @@ local State = {
 	settings = Settings.defaults(UI.Settings),
 	wallet = { coins = 0, tokens = 0, xp = 0 },
 	discovered = {}, -- { [zoneId] = true } ; autorité = serveur (snapshot.progression.discovered)
-	discipline = "ski", -- préférence locale (Équipement/Glisse la consomment via l'attribut Ski_Discipline)
+	discipline = "ski", -- copie de settings.discipline (sauvegardée) ; la glisse la lit par l'attribut Ski_Discipline
 	inventory = {}, -- { [itemId] = true } ; serveur = autorité (InventoryChanged)
 	equipped = {}, -- { [clé d'emplacement] = itemId }
 	tutorialSaved = nil,
@@ -102,6 +102,10 @@ end
 function State.applySnapshot(snapshot: any, pickLanguage: (string?, string?) -> string)
 	local settings = if type(snapshot) == "table" and type(snapshot.settings) == "table" then snapshot.settings else {}
 	State.settings = Settings.sanitize(UI.Settings, settings, State.platform)
+	for key, value in pendingSettings do
+		State.settings[key] = value -- choisi pendant le chargement, pas encore parti au serveur : le profil ne l'efface pas
+	end
+	State.discipline = State.settings.discipline
 	State.language = pickLanguage(if type(settings.language) == "string" then settings.language else nil, Players.LocalPlayer.LocaleId)
 	if type(snapshot) == "table" then
 		if type(snapshot.wallet) == "table" then

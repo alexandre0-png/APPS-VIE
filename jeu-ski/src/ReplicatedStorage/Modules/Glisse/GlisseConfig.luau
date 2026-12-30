@@ -544,6 +544,7 @@ GlisseConfig.hudLayout = {
 	panelWidthNarrow = 112,
 	buttonHeight = 34, -- souris / manette
 	buttonHeightTouch = 44, -- doigt : cible minimale
+	discWidth = 80, -- bouton Ski / Snowboard (tactile) sur écran très bas : à gauche des deux boutons d'action
 	trickSizeLow = 66, -- écran très bas (téléphone en paysage, barres système déduites)
 	toastHeight = 32,
 	toastMinWidth = 240,

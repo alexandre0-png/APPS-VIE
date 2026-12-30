@@ -53,18 +53,27 @@ function EquipmentScreen.render(container: Instance, ctx, env)
 	W.padding(root, pad)
 	W.list(root, true, gap)
 
-	local discH = ctx.size(48)
-	local discBar = W.frame(root, { Size = UDim2.new(1, 0, 0, discH), LayoutOrder = 1, Name = "Disciplines" })
-	W.list(discBar, false, gap)
+	-- Téléphone couché : disciplines et filtres sur UNE rangée, sinon la liste n'a plus que la hauteur d'une demi-carte.
+	local short = ctx.profile.short == true
 	local barH = ctx.size(52)
-	local slotBar = W.scroll(root, { sizeUDim = UDim2.new(1, 0, 0, barH), name = "SlotBar" })
+	local discH = if short then barH else ctx.size(48)
+	local topRow = if short then W.frame(root, { Size = UDim2.new(1, 0, 0, barH), LayoutOrder = 1, Name = "TopRow" }) else root
+	local discBar = W.frame(topRow, { Size = UDim2.new(if short then 0.42 else 1, 0, 0, discH), LayoutOrder = 1, Name = "Disciplines" })
+	W.list(discBar, false, gap)
+	local slotBar = W.scroll(topRow, {
+		sizeUDim = if short then UDim2.new(0.58, -gap, 1, 0) else UDim2.new(1, 0, 0, barH),
+		position = if short then UDim2.new(0.42, gap, 0, 0) else nil,
+		name = "SlotBar",
+	})
 	slotBar.ScrollingDirection = Enum.ScrollingDirection.X
 	slotBar.AutomaticCanvasSize = Enum.AutomaticSize.X
 	slotBar.CanvasSize = UDim2.new()
 	slotBar.ScrollBarThickness = 0
 	slotBar.LayoutOrder = 2
 	W.list(slotBar, false, gap)
-	local listArea = W.frame(root, { Size = UDim2.new(1, 0, 1, -(discH + barH + gap * 2 + pad * 2)), LayoutOrder = 3, Name = "ListArea" })
+	local headH = if short then barH + gap else discH + barH + gap * 2
+	-- (la marge `pad` est déjà déduite par UIPadding : la compter ici laissait une bande vide sous la liste)
+	local listArea = W.frame(root, { Size = UDim2.new(1, 0, 1, -headH), LayoutOrder = 3, Name = "ListArea" })
 	local list = W.scroll(listArea, { name = "Slots" })
 	W.list(list, true, gap)
 	local stateHost = W.frame(listArea, { Size = UDim2.fromScale(1, 1), Name = "StateHost", ZIndex = 5 })
@@ -167,8 +176,7 @@ function EquipmentScreen.render(container: Instance, ctx, env)
 			order = i,
 			name = "Discipline_" .. d,
 			onClick = function()
-				State.discipline = d
-				State.changed:fire("discipline")
+				env.chooseDiscipline(d) -- seul chemin : change la glisse, sauvegarde, puis State.changed("discipline") redessine
 			end,
 		})
 	end
@@ -197,7 +205,7 @@ function EquipmentScreen.render(container: Instance, ctx, env)
 		for _, slot in Items.SlotOrder do
 			if compatible(slot, State.discipline) then
 				order += 1
-				add(slot, ctx.t("slot." .. slot), ctx.size(150), order)
+				add(slot, ctx.t("slot." .. slot), math.max(ctx.size(150), W.SlotButtonMin), order)
 			end
 		end
 		if selectedSlot and slotButtons[selectedSlot] == nil then

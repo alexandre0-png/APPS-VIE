@@ -2,7 +2,7 @@
 -- GlisseHud : éléments de HUD propres à la glisse. Textes localisés (Config/LocaleUI, clés ui.glisse.*, 6 langues).
 --   - messages éphémères en file avec priorité et fondu (GlisseMessages) : départ, arrivée, chute, refus, figures ;
 --   - barre de stabilité et ligne d'état (neige, carving, dérapage…) ;
---   - boutons Recommencer et À pied / Chausser (tous supports), boutons tactiles Saut / Figure / Grab ;
+--   - boutons Recommencer et À pied / Chausser (tous supports), boutons tactiles Saut / Figure / Grab et Ski / Snowboard ;
 --   - aide des commandes selon le dernier périphérique utilisé (clavier ou manette ; en tactile, les boutons suffisent).
 -- Chrono, vitesse et discipline : affichés par le HUD de la session Interface (UIController.Hud), alimenté par
 -- GlisseClient ; les libellés du prototype ne servent qu'en mode dégradé (UIController absent).
@@ -176,6 +176,22 @@ function GlisseHud.new(deps: any): any
 		onAction("toggleRide")
 	end)
 
+	-- Tactile : changer de discipline sans ouvrir le menu (touches 1 / 2 au clavier, Y à la manette). Le texte est celui de la discipline
+	-- où le bouton emmène, comme « À pied » / « Chausser ».
+	local bDisc = pill(gui, "Discipline", 3, function()
+		onAction("switchDiscipline")
+	end)
+	bDisc.TextScaled = true
+	local discText = Instance.new("UITextSizeConstraint")
+	discText.MaxTextSize = 15
+	discText.MinTextSize = 9
+	discText.Parent = bDisc
+	local discPad = Instance.new("UIPadding")
+	discPad.PaddingLeft = UDim.new(0, 6)
+	discPad.PaddingRight = UDim.new(0, 6)
+	discPad.Parent = bDisc
+	bDisc.Visible = false
+
 	local help = label(gui, {
 		Name = "Aide",
 		AnchorPoint = Vector2.new(0.5, 1),
@@ -315,6 +331,7 @@ function GlisseHud.new(deps: any): any
 		bottomInset = 0,
 		bRestart = bRestart,
 		bRide = bRide,
+		bDisc = bDisc,
 		help = help,
 		touchFrame = touchFrame,
 		releaseTouch = releaseTouch,
@@ -491,6 +508,9 @@ function GlisseHud:_applyLayout(touch: boolean, help: boolean, finger: boolean?)
 	self.barBack.AnchorPoint = Vector2.zero
 	self.barBack.Position = UDim2.fromOffset(L.info.x, L.info.y + L.info.h - 6)
 	self.barBack.Size = UDim2.fromOffset(math.min(180, L.info.w), 6)
+	if L.disc then
+		place(self.bDisc, L.disc)
+	end
 	if L.help then
 		place(self.help, L.help)
 	end
@@ -550,6 +570,11 @@ function GlisseHud:update(_dt: number, view: any)
 		self.releaseTouch()
 	end
 	self:_applyLayout(touch and riding, self.help.Visible, touch)
+	-- jamais sur une remontée ou un siège : rien n'y change de discipline
+	self.bDisc.Visible = touch and (riding or view.canToggle ~= false)
+	if self.bDisc.Visible then
+		self:_set(self.bDisc, t(if view.discipline == "snowboard" then "ui.discipline.ski.btn" else "ui.discipline.snowboard.btn"))
+	end
 	if self.touchFrame.Visible then
 		self:_set(self.jump, t("ui.glisse.jump.btn"))
 		self:_set(self.trick, t("ui.glisse.trick.btn"))

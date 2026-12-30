@@ -130,10 +130,12 @@ function Boutique.init(deps)
 		return r
 	end)
 	router.onInvoke(Names.ApplyOutfit, function(player, index)
-		local ok, err, skipped = Boutique.Inventory.applyOutfit(player, index, Boutique.hasVipVerified(player))
+		local vip = Boutique.hasVipVerified(player)
+		local ok, err, skipped = Boutique.Inventory.applyOutfit(player, index, vip)
 		local r = result(ok, err)
 		if ok then
 			r.skipped = skipped or {}
+			r.colors = Boutique.Inventory.colors(player, vip) -- la tenue a pu restaurer ses couleurs : l'écran affiche les vraies
 			r.slots = Boutique.Inventory.outfitSlots(player)
 		end
 		return r

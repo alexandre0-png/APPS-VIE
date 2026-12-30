@@ -243,7 +243,7 @@ function ProductsScreen.render(container: Instance, ctx, env)
 	local list = W.scroll(area, { name = "ProductList" })
 	W.list(list, true, gap)
 	local stateHost = W.frame(area, { Size = UDim2.fromScale(1, 1), Name = "StateHost", ZIndex = 5 })
-	local overlay = W.frame(area, { Size = UDim2.fromScale(1, 1), Name = "PreviewHost", ZIndex = 10, Visible = false })
+	local overlay = W.frame(env and env.windowHost or area, { Size = UDim2.fromScale(1, 1), Name = "PreviewHost", ZIndex = 10, Visible = false, Active = true })
 
 	local alive = true
 	local status = "loading" -- "loading" | "ready" | "error"
@@ -614,19 +614,31 @@ function ProductsScreen.render(container: Instance, ctx, env)
 		list.Visible = false
 		overlay.Visible = true
 		local panel, body = W.panel(ctx, overlay, { variant = "dark", sizeUDim = UDim2.fromScale(1, 1), name = "PreviewPanel" })
-		W.list(body, true, gap)
 		local titleH = ctx.px(34)
 		local textH = ctx.px(40)
 		local closeH = ctx.size(48)
+		-- Téléphone couché : personnage à gauche sur toute la hauteur ; à droite, les textes défilent au-dessus de « Fermer », toujours visible.
+		local short = ctx.profile.short == true
+		local column, info = body, body
+		if short then
+			column = W.frame(body, { Size = UDim2.new(0.58, -gap, 1, 0), Position = UDim2.new(0.42, gap, 0, 0), Name = "Texts" })
+			info = W.scroll(column, { sizeUDim = UDim2.new(1, 0, 1, -(closeH + gap)), name = "PreviewTexts" })
+			W.list(info, true, gap)
+		else
+			W.list(body, true, gap)
+		end
 		local fixed = titleH + textH * 2 + ctx.px(30) + closeH + gap * 5
-		W.label(ctx, body, {
+		local titleLabel = W.label(ctx, info, {
 			text = ctx.t("ui.products.preview.title") .. " : " .. ctx.t(row.nameKey),
 			style = "heading",
 			sizeUDim = UDim2.new(1, 0, 0, titleH),
 			order = 1,
 			name = "PreviewTitle",
 		})
-		local vpHost = W.frame(body, { Size = UDim2.new(1, 0, 1, -fixed), LayoutOrder = 2, Name = "ViewportHost" })
+		if short then
+			titleLabel.Size = UDim2.new(1, 0, 0, titleH * 2) -- colonne étroite : deux lignes
+		end
+		local vpHost = W.frame(body, { Size = if short then UDim2.fromScale(0.42, 1) else UDim2.new(1, 0, 1, -fixed), LayoutOrder = 2, Name = "ViewportHost" })
 		local destroyViewport = buildViewport(vpHost, ctx)
 		if not destroyViewport then
 			W.stateView(ctx, vpHost, { kind = "empty", text = ctx.t("ui.products.preview.nochar.body") }) -- repli : pas de personnage
@@ -638,11 +650,11 @@ function ProductsScreen.render(container: Instance, ctx, env)
 		if worn > 0 then
 			table.insert(lines, ctx.t("ui.products.preview.worn.label", { n = worn }))
 		end
-		W.label(ctx, body, {
+		W.label(ctx, info, {
 			text = table.concat(lines, "  |  "),
 			size = 16,
 			bold = true,
-			sizeUDim = UDim2.new(1, 0, 0, textH),
+			sizeUDim = UDim2.new(1, 0, 0, if short then ctx.px(130) else textH),
 			order = 3,
 			name = "PreviewWorn",
 		})
@@ -651,10 +663,10 @@ function ProductsScreen.render(container: Instance, ctx, env)
 			table.insert(notes, ctx.t("ui.products.preview.skip.hint", { n = otherDiscipline }))
 		end
 		table.insert(notes, ctx.t("ui.products.preview.hint"))
-		W.label(ctx, body, {
+		W.label(ctx, info, {
 			text = table.concat(notes, " "),
 			size = 14,
-			sizeUDim = UDim2.new(1, 0, 0, textH + ctx.px(30)),
+			sizeUDim = UDim2.new(1, 0, 0, if short then ctx.px(190) else textH + ctx.px(30)),
 			order = 4,
 			name = "PreviewHint",
 		})
@@ -675,11 +687,12 @@ function ProductsScreen.render(container: Instance, ctx, env)
 			end
 		end
 		closePreview = close
-		local closeBtn = W.button(ctx, body, {
+		local closeBtn = W.button(ctx, column, {
 			text = ctx.t("ui.common.close.btn"),
 			kind = "flat",
 			icon = "icon_close",
 			sizeUDim = UDim2.new(1, 0, 0, closeH),
+			position = if short then UDim2.new(0, 0, 1, -closeH) else nil,
 			order = 5,
 			name = "ClosePreview",
 			onClick = close,
@@ -752,6 +765,7 @@ function ProductsScreen.render(container: Instance, ctx, env)
 						current.seasonEnding = row.seasonEnding
 					end
 				end
+				flow:syncSale() -- « Acheter » <-> « Indisponible » : les boutons suivent la mise en vente annoncée par le serveur
 			else
 				status = "error"
 			end
@@ -833,6 +847,7 @@ function ProductsScreen.render(container: Instance, ctx, env)
 		if view == myView then
 			view = nil
 		end
+		overlay:Destroy() -- posé hors de `root` quand la fenêtre couvre toute la boutique
 		root:Destroy()
 	end
 end

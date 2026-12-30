@@ -138,30 +138,30 @@ local function distToSegment(px, py, a, b): number
 	return math.sqrt((px - cx) ^ 2 + (py - cy) ^ 2)
 end
 
--- Entité la plus proche d'un point normalisé (x, y), dans le rayon `radius` (0..1). Pistes, remontées puis lieux.
-function MapModel.hitTest(model, x: number, y: number, radius: number)
-	local best, bestDist = nil, radius
+-- Entité la plus proche du point touché (px, py) d'une carte de w × h pixels, dans le rayon `radiusPx`. En PIXELS : la zone utile d'un point ou d'un tracé est la même dans toutes les directions et sur tous les écrans
+-- (radiusPx = 20 : 40 px de large). Un lieu l'emporte sur le tracé qui passe près de lui.
+function MapModel.hitTest(model, px: number, py: number, w: number, h: number, radiusPx: number)
+	local best, bestDist = nil, math.huge
+	local function consider(entity, d: number, weight: number)
+		if d <= radiusPx and d * weight < bestDist then
+			best, bestDist = entity, d * weight
+		end
+	end
+	local function line(a, b): number
+		return distToSegment(px, py, { a[1] * w, a[2] * h }, { b[1] * w, b[2] * h })
+	end
 	for _, r in model.runs do
 		if r.drawable then
 			for i = 1, #r.path - 1 do
-				local d = distToSegment(x, y, r.path[i], r.path[i + 1])
-				if d <= bestDist then
-					best, bestDist = r, d
-				end
+				consider(r, line(r.path[i], r.path[i + 1]), 1)
 			end
 		end
 	end
 	for _, l in model.lifts do
-		local d = distToSegment(x, y, l.from, l.to)
-		if d <= bestDist then
-			best, bestDist = l, d
-		end
+		consider(l, line(l.from, l.to), 1)
 	end
 	for _, p in MapModel.visiblePois(model) do
-		local d = math.sqrt((x - p.pos[1]) ^ 2 + (y - p.pos[2]) ^ 2)
-		if d <= bestDist then
-			best, bestDist = p, d
-		end
+		consider(p, math.sqrt((px - p.pos[1] * w) ^ 2 + (py - p.pos[2] * h) ^ 2), 0.5)
 	end
 	return best
 end

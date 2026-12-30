@@ -746,7 +746,7 @@ local function onAction(action: string)
 	elseif action == "ski" or action == "snowboard" then
 		chooseDiscipline(action)
 	elseif action == "switchDiscipline" then
-		chooseDiscipline(if settings.discipline == "ski" then "snowboard" else "ski")
+		chooseDiscipline(if (pendingDiscipline or settings.discipline) == "ski" then "snowboard" else "ski") -- 2e appui en l'air : annule le 1er
 	elseif action == "assist" then
 		if UIC == nil then -- secours sans interface (le menu Paramètres gère l'assistance)
 			setAssist(if settings.assist == "off" then "strong" else "off")
@@ -1214,6 +1214,7 @@ RunService:BindToRenderStep("GlisseCamera", Enum.RenderPriority.Camera.Value + 1
 	hud:update(dt, {
 		state = if s and s.mounted then s.state else nil,
 		riding = settings.riding,
+		discipline = pendingDiscipline or settings.discipline, -- un choix en attente de réception se voit tout de suite
 		chronoText = Chrono.format(chrono.elapsed),
 		bestText = Chrono.format(chrono.best),
 		source = controls.lastSource,

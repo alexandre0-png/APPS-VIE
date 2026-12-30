@@ -28,7 +28,8 @@ local function text(key: string, n: number?): string
 	return s
 end
 
--- ProximityPrompt localisés (côté client uniquement).
+-- ProximityPrompt localisés (côté client uniquement). Refait à chaque changement de langue, et quand l'invite arrive après son socle
+-- (réplication, streaming).
 local function localize(pad: Instance)
 	local prompt = pad:FindFirstChildOfClass("ProximityPrompt")
 	if prompt then
@@ -39,10 +40,33 @@ local function localize(pad: Instance)
 		end
 	end
 end
-for _, pad in ipairs(CollectionService:GetTagged("LiftBoard")) do
+local watched: { [Instance]: RBXScriptConnection } = {}
+local function watchPad(pad: Instance)
 	localize(pad)
+	if watched[pad] == nil then
+		watched[pad] = pad.ChildAdded:Connect(function(child)
+			if child:IsA("ProximityPrompt") then
+				localize(pad)
+			end
+		end)
+	end
 end
-CollectionService:GetInstanceAddedSignal("LiftBoard"):Connect(localize)
+for _, pad in ipairs(CollectionService:GetTagged("LiftBoard")) do
+	watchPad(pad)
+end
+CollectionService:GetInstanceAddedSignal("LiftBoard"):Connect(watchPad)
+CollectionService:GetInstanceRemovedSignal("LiftBoard"):Connect(function(pad)
+	local conn = watched[pad]
+	if conn then
+		conn:Disconnect()
+		watched[pad] = nil
+	end
+end)
+player:GetAttributeChangedSignal("Ski_Language"):Connect(function()
+	for _, pad in ipairs(CollectionService:GetTagged("LiftBoard")) do
+		localize(pad)
+	end
+end)
 
 -- Bandeau d'attente
 local gui = Instance.new("ScreenGui")
@@ -55,27 +79,40 @@ gui.Parent = player:WaitForChild("PlayerGui")
 local frame = Instance.new("Frame")
 frame.AnchorPoint = Vector2.new(0.5, 1)
 frame.Position = UDim2.fromScale(0.5, 0.82)
-frame.Size = UDim2.fromOffset(340, 56)
+-- Assez large pour la phrase la plus longue des 6 langues à côté du bouton ; bornée à l'écran d'un téléphone en portrait.
+frame.Size = UDim2.new(1, -24, 0, 60)
 frame.BackgroundColor3 = Color3.fromRGB(18, 24, 36)
 frame.BackgroundTransparency = 0.25
 frame.BorderSizePixel = 0
 frame.Parent = gui
 Instance.new("UICorner").Parent = frame
+local frameLimit = Instance.new("UISizeConstraint")
+frameLimit.MaxSize = Vector2.new(410, 60)
+frameLimit.Parent = frame
 
+local CANCEL_WIDTH = 116
+local MARGIN = 10
 local label = Instance.new("TextLabel")
 label.BackgroundTransparency = 1
-label.Size = UDim2.new(1, -120, 1, 0)
-label.Position = UDim2.fromOffset(12, 0)
+label.Name = "Next"
+label.Size = UDim2.new(1, -(CANCEL_WIDTH + MARGIN * 3), 1, -8) -- s'arrête avant « Annuler », dans toutes les langues
+label.Position = UDim2.fromOffset(MARGIN, 4)
 label.TextXAlignment = Enum.TextXAlignment.Left
 label.Font = Enum.Font.GothamMedium
-label.TextSize = 18
+label.TextScaled = true -- deux lignes plutôt qu'un texte qui passe sous le bouton
+label.TextWrapped = true
+local labelSize = Instance.new("UITextSizeConstraint")
+labelSize.MaxTextSize = 18
+labelSize.MinTextSize = 14
+labelSize.Parent = label
 label.TextColor3 = Color3.fromRGB(240, 245, 250)
 label.Parent = frame
 
 local cancel = Instance.new("TextButton")
+cancel.Name = "Cancel"
 cancel.AnchorPoint = Vector2.new(1, 0.5)
-cancel.Position = UDim2.new(1, -10, 0.5, 0)
-cancel.Size = UDim2.fromOffset(96, 36)
+cancel.Position = UDim2.new(1, -MARGIN, 0.5, 0)
+cancel.Size = UDim2.fromOffset(CANCEL_WIDTH, 44) -- cible au doigt
 cancel.BackgroundColor3 = Color3.fromRGB(200, 70, 60)
 cancel.Font = Enum.Font.GothamBold
 cancel.TextSize = 16

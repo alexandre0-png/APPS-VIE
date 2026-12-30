@@ -11,6 +11,7 @@ local Colors = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Co
 local Items = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Items"))
 local Locale = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Locale"))
 local UI = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("UI"))
+local ColorQueue = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UI"):WaitForChild("ColorQueue"))
 local ColorsModel = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UI"):WaitForChild("ColorsModel"))
 local OutfitsModel = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UI"):WaitForChild("OutfitsModel"))
 local ShopModel = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UI"):WaitForChild("ShopModel"))
@@ -32,14 +33,88 @@ local COLORS_ENABLED = ColorsModel.isEnabled(UI.Colors)
 local SET_GAP = 1.4 -- secondes minimum entre deux SetColor (serveur : 8 par 10 s) ; ColorsState : 6 par 10 s, d'où CACHE_TTL
 -- État des couleurs (module : survit à la fermeture ; mis à jour uniquement avec une réponse serveur).
 local colorsCache: { state: any, at: number }? = nil
-local lastSetAt = -math.huge
+local colorQueue = ColorQueue.new(SET_GAP) -- choix en attente du prochain créneau (module : ils partent même écran fermé)
 local STATE_GAP = 1.7 -- secondes minimum entre deux ColorsState (serveur : 6 par 10 s), échecs et « Réessayer » compris
 local lastStateAt = -math.huge -- module : partagé par toutes les ouvertures de l'écran (réservation du prochain créneau)
-local colorsBusy: string? = nil -- module : emplacement dont un SetColor est en cours (empêche un double envoi après réouverture)
+local colorsBusy: { slot: string, id: string }? = nil -- module : SetColor en cours (empêche un double envoi après réouverture)
+local pumpScheduled = false
 local setToken = 0
 local COMPACT_W = 480 -- en dessous (px), l'en-tête de carte met l'étiquette au-dessus du bouton « Aucune »
 -- Accès de l'écran ouvert (le plus récent) : une réponse SetColor tardive y redessine l'affichage ; nil si aucun écran n'est ouvert.
-local activeColors: { draw: (string?) -> (), notify: (string) -> (), reload: () -> () }? = nil
+local activeColors: { draw: (string?) -> (), notify: (string) -> (), reload: () -> (), stale: () -> (), base: () -> any }? = nil
+
+-- Envoie le prochain choix de couleur dès que le créneau est libre. Un seul SetColor à la fois ; la file (ColorQueue) garde le dernier choix.
+local function pumpColors()
+	if colorsBusy then
+		return -- relancé à la réponse
+	end
+	local slot, id, wait = colorQueue:take(os.clock())
+	if not (slot and id) then
+		if wait and not pumpScheduled then
+			pumpScheduled = true
+			task.delay(wait, function()
+				pumpScheduled = false
+				pumpColors()
+			end)
+		end
+		return
+	end
+	colorsBusy = { slot = slot, id = id }
+	setToken += 1
+	local token = setToken
+	local open = activeColors
+	if open then
+		open.stale() -- une réponse ColorsState lancée avant ce SetColor ne doit pas écraser son résultat
+	end
+	local function finish()
+		colorsBusy = nil
+		setToken += 1
+	end
+	task.delay(LOAD_TIMEOUT, function()
+		if colorsBusy and token == setToken then
+			finish() -- le serveur ne répond pas : on libère l'écran, le joueur peut réessayer
+			colorQueue:clear()
+			local hooks = activeColors
+			if hooks then
+				hooks.notify("ui.colors.error.body")
+				hooks.reload() -- relit l'état réel (gardé par la cadence)
+				hooks.draw()
+			end
+		end
+	end)
+	task.spawn(function()
+		local base = if colorsCache then colorsCache.state elseif open then open.base() else nil
+		local ok, raw = Net.invoke("SetColor", slot, id)
+		if token ~= setToken then
+			return -- expiré (délai dépassé) : réponse tardive ignorée, la lecture suivante de ColorsState fait foi
+		end
+		finish()
+		local result = ColorsModel.normalizeSet(if ok then raw else nil, Colors)
+		-- le cache module est mis à jour même si l'écran a été fermé (ou rouvert) entre-temps
+		if result.ok and result.colors and base then
+			colorsCache = { state = { owned = base.owned, colors = result.colors }, at = os.clock() }
+		elseif result.ok then
+			colorsCache = nil -- réponse sans liste exploitable : on la redemande
+		else
+			colorQueue:clear() -- refus : les choix suivants reposaient sur le même droit
+		end
+		local hooks = activeColors
+		if hooks then
+			if result.ok then
+				if not result.colors then
+					hooks.reload()
+				end
+			else
+				hooks.notify(result.errKey or "ui.common.error.body")
+				if result.errKey == "shop.err.no_pass" then
+					hooks.reload() -- le serveur dit « sans passe » : on relit l'état réel
+				end
+			end
+			hooks.draw()
+		end
+		pumpColors()
+	end)
+end
 
 local function clear(parent: Instance)
 	for _, child in parent:GetChildren() do
@@ -160,14 +235,28 @@ function OutfitsScreen.render(container: Instance, ctx, env)
 			return
 		end
 		busyIndex, busyAction, confirmIndex = index, "apply", nil
+		colorQueue:clear() -- un choix de couleur pas encore parti ne doit pas repeindre la tenue demandée après lui
 		draw("Apply_" .. index)
 		task.spawn(function()
 			local ok, raw = Net.invoke("ApplyOutfit", index)
 			busyIndex, busyAction = nil, nil
+			local result = OutfitsModel.normalizeApply(if ok then raw else nil)
+			-- La tenue restaure aussi SES couleurs : l'affichage suit la réponse du serveur, même écran fermé.
+			if result.ok and result.colors and colorsCache then
+				local colors = ColorsModel.normalizeColors(result.colors, Colors)
+				if colors then
+					colorsCache = { state = { owned = colorsCache.state.owned, colors = colors }, at = os.clock() }
+					local open = activeColors
+					if open then
+						open.stale() -- une lecture ColorsState partie avant ne réécrit pas les anciennes couleurs
+					end
+				end
+			elseif result.ok and activeColors then
+				activeColors.reload() -- couleurs pas encore connues ici : (re)lues après l'application, pas avant
+			end
 			if not alive then
 				return
 			end
-			local result = OutfitsModel.normalizeApply(if ok then raw else nil)
 			if result.ok then
 				if result.skipped > 0 then
 					toast(ctx.t("ui.outfits.skipped.body", { n = result.skipped }))
@@ -375,9 +464,6 @@ function OutfitsScreen.render(container: Instance, ctx, env)
 	end
 
 	local function pickColor(slot: string, id: string, focusName: string)
-		if colorsBusy then
-			return -- les pastilles restent sélectionnables (focus manette) : le clic est simplement ignoré pendant l'envoi
-		end
 		if not ColorsModel.canPick(cState, id, Colors) then
 			toast(ctx.t("shop.err.no_pass"), true)
 			-- le passe a peut-être été acheté depuis : on relit l'état (au plus une fois par CACHE_TTL)
@@ -386,58 +472,9 @@ function OutfitsScreen.render(container: Instance, ctx, env)
 			end
 			return
 		end
-		if os.clock() - lastSetAt < SET_GAP then
-			return -- anti-rebond : le serveur limite SetColor
-		end
-		lastSetAt = os.clock()
-		colorsBusy = slot
-		setToken += 1
-		local token = setToken
-		cRequest += 1 -- une réponse ColorsState lancée avant ce SetColor ne doit pas écraser son résultat
-		draw(focusName)
-		task.delay(LOAD_TIMEOUT, function()
-			if colorsBusy and token == setToken then
-				colorsBusy = nil -- le serveur ne répond pas : on libère l'écran, le joueur peut réessayer
-				setToken += 1
-				local hooks = activeColors
-				if hooks then
-					hooks.notify("ui.colors.error.body")
-					hooks.reload() -- relit l'état réel (gardé par la cadence)
-					hooks.draw(focusName)
-				end
-			end
-		end)
-		task.spawn(function()
-			local ok, raw = Net.invoke("SetColor", slot, id)
-			if token ~= setToken then
-				return -- expiré (délai dépassé) : réponse tardive ignorée, le prochain ColorsState fait foi
-			end
-			colorsBusy = nil
-			setToken += 1
-			local result = ColorsModel.normalizeSet(if ok then raw else nil, Colors)
-			-- le cache module est mis à jour même si l'écran a été fermé (ou rouvert) entre-temps
-			local base = if colorsCache then colorsCache.state else cState
-			if result.ok and result.colors and base then
-				colorsCache = { state = { owned = base.owned, colors = result.colors }, at = os.clock() }
-			elseif result.ok then
-				colorsCache = nil -- réponse sans liste exploitable : on la redemande
-			end
-			local hooks = activeColors
-			if not hooks then
-				return
-			end
-			if result.ok then
-				if not result.colors then
-					hooks.reload()
-				end
-			else
-				hooks.notify(result.errKey or "ui.common.error.body")
-				if result.errKey == "shop.err.no_pass" then
-					hooks.reload() -- le serveur dit « sans passe » : on relit l'état réel
-				end
-			end
-			hooks.draw(focusName)
-		end)
+		colorQueue:want(slot, id)
+		draw(focusName) -- le choix se voit tout de suite, même s'il part un peu plus tard
+		pumpColors()
 	end
 
 	-- Pastille ronde (>= 44 px, manette : contour doré au focus). Un nom de couleur remplace l'étiquette de la ligne pendant le survol/focus.
@@ -542,7 +579,8 @@ function OutfitsScreen.render(container: Instance, ctx, env)
 		local dim = not cState.owned
 		local noneW = ctx.size(112)
 		local headH = ctx.size(46)
-		for n, row in ColorsModel.rows(cState, Colors) do
+		local shown = { owned = cState.owned, colors = colorQueue:overlay(cState.colors, colorsBusy, Colors.None) }
+		for n, row in ColorsModel.rows(shown, Colors) do
 			local count = #row.swatches
 			local gridRows = math.ceil(count / cols)
 			local gridH = gridRows * cell - gap
@@ -652,6 +690,12 @@ function OutfitsScreen.render(container: Instance, ctx, env)
 		end,
 		reload = function()
 			loadColors(true)
+		end,
+		stale = function()
+			cRequest += 1
+		end,
+		base = function()
+			return cState
 		end,
 	}
 	local sizeConn: RBXScriptConnection? = nil

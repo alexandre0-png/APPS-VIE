@@ -59,7 +59,8 @@ function MenuView.build(ctx, menu, env)
 		Active = true,
 	}, gui)
 
-	local titleH = ctx.px(80)
+	-- Téléphone couché : le bandeau de titre ne grossit pas avec la taille du texte, la hauteur va à l'écran affiché.
+	local titleH = if ctx.profile.short then math.min(ctx.px(80), 48) else ctx.px(80)
 	local titleTop = margin + math.ceil(W.titleBarOverflow(titleH))
 	local panelTop = titleTop + math.floor(titleH * 0.5)
 	local panel, panelBody = W.panel(ctx, overlay, {
@@ -148,7 +149,7 @@ function MenuView.build(ctx, menu, env)
 	for i, entry in menu:list() do
 		local btn = W.button(ctx, nav, {
 			text = ctx.t("ui.nav." .. entry.id .. ".btn"),
-			icon = iconOf[entry.id],
+			icon = if ctx.profile.compact and not ctx.profile.landscape then nil else iconOf[entry.id], -- liste étroite : le nom entier d'abord
 			sizeUDim = UDim2.new(1, -ctx.px(8), 0, ctx.size(60)),
 			order = i,
 			name = "Nav_" .. entry.id,
@@ -278,23 +279,24 @@ function MenuView.build(ctx, menu, env)
 	end
 
 	local fading = false
+	local building = true -- menu déjà ouvert à la construction (taille du texte, langue) : il réapparaît tel quel, sans son ni zoom
 	local function refresh()
 		-- Les commandes de glisse (Controls) se taisent tant que le menu est ouvert.
 		Players.LocalPlayer:SetAttribute("Ski_MenuOpen", menu.isOpen)
 		-- Ouverture / fermeture : fondu + léger zoom (instantané si « réduire les effets »).
-		if menu.isOpen ~= overlay.Visible then
+		if menu.isOpen ~= overlay.Visible and not building then
 			ctx.sound(if menu.isOpen then "ui_open" else "ui_close")
 		end
 		local info = TweenInfo.new(UI.Anim.Open, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 		if menu.isOpen then
 			if not overlay.Visible then
 				setWallet(false)
-				if not ctx.reduceMotion() then
+				if not ctx.reduceMotion() and not building then
 					zoom.Scale = 0.94
 				end
 			end
 			overlay.Visible = true
-			if ctx.reduceMotion() then
+			if ctx.reduceMotion() or building then
 				overlay.GroupTransparency = 0
 				zoom.Scale = 1
 			else
@@ -401,6 +403,7 @@ function MenuView.build(ctx, menu, env)
 	end
 
 	refresh()
+	building = false
 	return view
 end
 

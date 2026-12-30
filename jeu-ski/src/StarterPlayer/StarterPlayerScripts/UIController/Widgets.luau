@@ -12,6 +12,7 @@ local SkinModel = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild(
 local TextModel = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UI"):WaitForChild("TextModel"))
 
 local W = {}
+W.SlotButtonMin = 140 -- px réels : bouton de filtre par emplacement (« Snowboardbindung » sans coupure à la police minimale)
 local p = Theme.p
 
 function W.create(className: string, props: { [string]: any }, parent: Instance?): any
@@ -779,8 +780,17 @@ function W.tabs(ctx, parent: Instance, props: { [string]: any })
 		LayoutOrder = props.order or 0,
 	})
 	local gap = props.gap or ctx.px(6)
-	local layout = W.list(root, false, gap)
-	layout.HorizontalFlex = Enum.UIFlexAlignment.Fill
+	if props.columns then
+		-- onglets sur plusieurs rangées (téléphone en portrait) : `height` reste la hauteur d'UN onglet, sizeUDim celle de la barre
+		W.create("UIGridLayout", {
+			CellSize = UDim2.new(1 / props.columns, -math.ceil(gap * (props.columns - 1) / props.columns), 0, height),
+			CellPadding = UDim2.fromOffset(gap, gap),
+			SortOrder = Enum.SortOrder.LayoutOrder,
+		}, root)
+	else
+		local layout = W.list(root, false, gap)
+		layout.HorizontalFlex = Enum.UIFlexAlignment.Fill
+	end
 	local current = props.current or (items[1] and items[1].id)
 	local buttons: { [string]: { btn: TextButton, skin: ImageLabel, label: TextLabel } } = {}
 	local function paint()

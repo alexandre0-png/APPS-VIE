@@ -153,6 +153,7 @@ Mesure : `docs/PERF.md` § « Procédure de mesure en Studio ». Un joueur, qual
 ## 12. Mobile
 - [ ] Émulateur (Test > Appareil) en 390x844, puis 800x360 et une tablette : HUD, menu, boutique (4 onglets non coupés) et carte de résultat sans chevauchement. Cibles tactiles de 56 px ou plus.
 - [ ] Glisse tactile : joystick à gauche (haut = vitesse, bas = frein, côtés = virage), bouton Saut (maintenir = charger), glissé à droite = caméra. Boutons Figure, Grab, Recommencer et À pied atteignables au pouce, sous les boutons Menu et Quitter.
+- [ ] Discipline au doigt (800x360) : bouton « Snowboard » à côté de « Recommencer », puis Menu > Équipement > Ski : l'équipement aux pieds change à chaque fois, en l'air seulement à la réception ; quitter et revenir : même discipline. Paramètres : faire défiler avec le pouce posé sur une piste de curseur ne change rien ; « Taille du texte » à 1,30 : la page ne saute pas.
 - [ ] Salto au tactile : Figure + joystick tiré vers le bas pendant environ 0,85 s, sans lâcher par erreur. Bataille : bouton « Lancer » accessible au pouce.
 - [ ] Qualité 2 par défaut (mobile) : 30 images/s ou plus sur le tronçon de départ, au village en `snowfall`, `fog` et `night` (Rendering Stats). Environ 600 k triangles au plus. Particules et forêt réduites.
 - [ ] Manette (si disponible) : stick gauche analogique, R2 et L2, A pour sauter, Y pour changer de discipline, X pour recommencer, R1 pour une figure, B pour un grab. Dans le menu, anneau doré visible, D-pad entre la liste et le contenu, et la sélection reste après un achat ou un équipement.

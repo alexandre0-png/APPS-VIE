@@ -161,7 +161,8 @@ local function publishLanguage()
 end
 
 local function keyOf(ctx): string
-	return string.format("%d|%.2f|%s|%d|%s", ctx.profile.minSize, ctx.profile.focusBoost, tostring(ctx.profile.compact), math.floor(ctx.profile.scale * 10), State.language)
+	local shape = if ctx.profile.short then "bas" elseif ctx.profile.landscape then "paysage" else "portrait" -- une rotation à échelle égale compte
+	return string.format("%d|%.2f|%s|%s|%d|%s", ctx.profile.minSize, ctx.profile.focusBoost, tostring(ctx.profile.compact), shape, math.floor(ctx.profile.scale * 10), State.language)
 end
 
 ----------------------------------------------------------------------------------------------------
@@ -201,6 +202,9 @@ end
 
 local function resetSettings()
 	for key, spec in UI.Settings.Spec do
+		if spec.keepOnReset then
+			continue -- la discipline est un choix de jeu, pas un réglage de confort
+		end
 		local default = spec.default
 		if key == "graphics_quality" then
 			default = UI.Settings.QualityDefaultByPlatform[State.platform] or default
@@ -220,8 +224,11 @@ local function setLanguage(code: string)
 	rebuild()
 end
 
+-- Choix du joueur : SEUL chemin (tutoriel, Équipement, HUD tactile, touches). La glisse suit l'attribut Ski_Discipline et décide du moment :
+-- en l'air ou à terre, elle attend la réception. Le choix est sauvegardé (réglage « discipline », revalidé par le serveur).
 local function chooseDiscipline(discipline: string)
 	if HudModel.setDiscipline(hud, discipline) then
+		setSetting("discipline", discipline)
 		State.discipline = discipline
 		player:SetAttribute("Ski_Discipline", discipline)
 		State.changed:fire("discipline")
@@ -352,6 +359,7 @@ local function buildViews()
 
 	renderers.map = function(container: Instance, c)
 		return MapScreen.render(container, c, {
+			toast = showToast,
 			goToStart = function(trackId: string): boolean
 				return fireRemote("RequestGoToStart", trackId)
 			end,
@@ -403,7 +411,7 @@ local function buildViews()
 		return ShopScreen.render(container, c, { toast = showToast, fire = fireRemote })
 	end
 	renderers.equipment = function(container: Instance, c)
-		return EquipmentScreen.render(container, c, { toast = showToast })
+		return EquipmentScreen.render(container, c, { toast = showToast, chooseDiscipline = chooseDiscipline })
 	end
 	renderers.season = function(container: Instance, c)
 		return SeasonScreen.render(container, c, { toast = showToast })
@@ -1100,12 +1108,8 @@ UIController.Hud = {
 			views.hud.markExternalSpeed()
 		end
 	end,
-	setDiscipline = function(discipline: string)
-		if HudModel.setDiscipline(hud, discipline) then
-			State.discipline = discipline
-			player:SetAttribute("Ski_Discipline", discipline)
-		end
-	end,
+	-- Choix du joueur fait depuis la glisse (touches, manette, bouton tactile) : même chemin que le menu.
+	setDiscipline = chooseDiscipline,
 	startTimer = function()
 		HudModel.startTimer(hud, os.clock())
 	end,
@@ -1230,7 +1234,9 @@ function UIController.start()
 			UIController.Hud.setSpeed(studsPerSecond)
 		end,
 		setDiscipline = function(discipline: string)
-			UIController.Hud.setDiscipline(discipline)
+			-- discipline RÉELLEMENT chaussée : affichage seul. Écrite dans l'attribut ou la sauvegarde, elle effacerait un choix en attente
+			-- de réception, ou le choix sauvegardé tout juste reçu.
+			HudModel.setDiscipline(hud, discipline)
 		end,
 		startTimer = function()
 			UIController.Hud.startTimer()

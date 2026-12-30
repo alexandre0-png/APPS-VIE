@@ -4,7 +4,9 @@
 -- Zones réservées à l'interface (session Interface) :
 --   - bande des indices (HintView) : y de cfg.hudLayout.hintBand[1] à [2], toute la largeur ;
 --   - boutons Menu / Quitter : coin haut-droit jusqu'à Ski_TopRightInset (y du bord inférieur).
--- compute(cfg, w, h, inset?, opts) -> { toast, panel, score, info, help?, jump?, trick?, grab? } = { x, y, w, h }
+-- compute(cfg, w, h, inset?, opts) -> { toast, panel, score, info, help?, jump?, trick?, grab?, disc? } = { x, y, w, h }
+--   disc = bouton Ski / Snowboard, tactile seulement : sous les deux boutons d'action, ou à leur gauche sur écran très bas (le bas centre est
+--   pris par la carte de vitesse officielle) ; à pied (opts.finger), à la place de « Recommencer », masqué à pied.
 --   opts = { touch: bool (boutons tactiles affichés), finger: bool (écran tactile, à pied : cibles au doigt sans les boutons de glisse), help: bool (aide affichée),
 --            bottomInset: px réservés en bas au centre par la carte de vitesse officielle (l'aide se place au-dessus) }
 
@@ -45,10 +47,11 @@ local function computeLow(lc: any, w: number, h: number, top: number, topRight: 
 	out.panel = rect(px, py, pw, bh)
 	out.panel.row = true
 	out.panel.button = { w = bw, h = bh }
-	out.toast = rect(m, top, math.max(60, out.panel.x - gap - m), lc.toastHeight)
+	out.disc = rect(px - gap - lc.discWidth, py, lc.discWidth, bh)
+	out.toast = rect(m, top, math.max(60, out.disc.x - gap - m), lc.toastHeight)
 	local infoW = math.min(150, w * 0.2)
 	out.info = rect(m, h - m - lc.infoHeight, infoW, lc.infoHeight)
-	local sTop = out.toast.y + out.toast.h + gap
+	local sTop = math.max(out.toast.y + out.toast.h, out.disc.y + out.disc.h) + gap
 	local sx = out.info.x + out.info.w + gap
 	out.score = rect(sx, sTop, math.max(0, math.min(out.grab.x, out.panel.x) - gap - sx), math.min(lc.scoreHeight, math.max(0, h - m - sTop)))
 	return out
@@ -68,11 +71,22 @@ function Layout.compute(cfg: any, w: number, h: number, inset: number?, opts: an
 	local panelW = if narrow then lc.panelWidthNarrow else lc.panelWidth
 	local buttonH = if opts.touch or opts.finger then lc.buttonHeightTouch else lc.buttonHeight
 	local panelH = buttonH * 2 + lc.gap
-	if opts.touch and top + panelH + lc.gap > h - m - lc.jumpSize then
+	local discRow = if opts.touch then buttonH + lc.gap else 0 -- troisième bouton de la colonne, en glisse au doigt
+	if opts.touch and top + panelH + discRow + lc.gap > h - m - lc.jumpSize then
 		return computeLow(lc, w, h, top, topRight)
 	end
 	out.panel = rect(w - m - panelW, top, panelW, panelH)
 	out.panel.button = { w = panelW, h = buttonH }
+	if opts.finger and not opts.touch then
+		-- à pied au doigt : « Chausser » seul dans le panneau, la discipline juste dessous
+		out.panel = rect(out.panel.x, top, panelW, buttonH)
+		out.panel.button = { w = panelW, h = buttonH }
+		out.disc = rect(out.panel.x, top + buttonH + lc.gap, panelW, buttonH)
+	end
+	if opts.touch then
+		out.disc = rect(out.panel.x, top + panelH + lc.gap, panelW, buttonH)
+	end
+	local columnBottom = top + panelH + discRow -- bas de la colonne, bouton de discipline compris
 
 	-- Message éphémère : centré entre les colonnes ; sur écran étroit, sous le panneau d'actions
 	local free = w - 2 * (panelW + 2 * m)
@@ -81,7 +95,7 @@ function Layout.compute(cfg: any, w: number, h: number, inset: number?, opts: an
 		out.toast = rect((w - tw) / 2, top, tw, lc.toastHeight)
 	else
 		local tw = math.min(w - 2 * m, lc.toastMaxWidth)
-		out.toast = rect((w - tw) / 2, out.panel.y + out.panel.h + lc.gap, tw, lc.toastHeight)
+		out.toast = rect((w - tw) / 2, columnBottom + lc.gap, tw, lc.toastHeight)
 	end
 
 	-- Bas d'écran : aide (clavier / manette), au-dessus l'état de la glisse (neige, stabilité)
@@ -98,7 +112,7 @@ function Layout.compute(cfg: any, w: number, h: number, inset: number?, opts: an
 		out.jump = rect(w - m - j, h - m - j, j, j)
 		out.trick = rect(w - m - s, out.jump.y - lc.gap - s, s, s)
 		out.grab = rect(out.trick.x - lc.gap - s, out.trick.y, s, s)
-		if out.trick.y < out.panel.y + out.panel.h + lc.gap then
+		if out.trick.y < columnBottom + lc.gap then
 			-- écran bas (mobile paysage) : figure et grab sur la ligne du saut, à sa gauche (jamais sous le panneau)
 			out.trick = rect(out.jump.x - lc.gap - s, h - m - s, s, s)
 			out.grab = rect(out.trick.x - lc.gap - s, out.trick.y, s, s)

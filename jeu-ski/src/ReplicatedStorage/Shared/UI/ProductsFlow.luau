@@ -188,6 +188,20 @@ function ProductsFlow:syncOwned(owned: { [string]: boolean }?)
 	end
 end
 
+-- Synchronisation avec la mise en vente (row.onSale, mis à jour sur place d'après ProductsState : prix bloqué, saison terminée). Un achat en
+-- cours, une célébration ou une possession ne sont jamais touchés.
+function ProductsFlow:syncSale()
+	local S = self.model.State
+	for key, row in self.byKey do
+		local st = self.state[key]
+		if not row.onSale and (st == S.IDLE or st == S.FAILED) then
+			self:_set(key, S.UNAVAILABLE)
+		elseif row.onSale and st == S.UNAVAILABLE then
+			self:_set(key, S.IDLE)
+		end
+	end
+end
+
 -- Cosmétiques accordés (mémorisés au résultat « granted »), ou nil.
 function ProductsFlow:grantedItems(key: string): { string }?
 	return self.granted[key]

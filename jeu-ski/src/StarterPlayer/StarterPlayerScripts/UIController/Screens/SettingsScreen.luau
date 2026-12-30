@@ -3,18 +3,27 @@
 -- par le modèle partagé (Shared/UI/Settings, via le contrôleur) puis appliquées et envoyées au serveur par le contrôleur (env.setSetting).
 -- Manette : la piste d'un curseur est sélectionnable et se règle au D-pad gauche / droite ; « Par défaut » demande une confirmation inline
 -- (jamais de popup) puis affiche un retour immédiat. Aucune animation ajoutée (rien à désactiver avec « réduire les effets »).
+-- Au doigt, un curseur n'agit qu'après un mouvement horizontal net (Shared/UI/SliderGesture) : faire défiler la page ne règle rien.
+-- « Taille du texte » reconstruit l'interface : elle n'est appliquée qu'au relâchement, et la page revient au même endroit.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local GuiService = game:GetService("GuiService")
 local UserInputService = game:GetService("UserInputService")
 
 local UI = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("UI"))
 local Locale = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Locale"))
+local Settings = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UI"):WaitForChild("Settings"))
 local SkinModel = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UI"):WaitForChild("SkinModel"))
+local SliderGesture = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UI"):WaitForChild("SliderGesture"))
 local State = require(script.Parent.Parent.State)
 local Theme = require(script.Parent.Parent.Theme)
 local W = require(script.Parent.Parent.Widgets)
 
 local SettingsScreen = {}
+
+local COMMIT_ON_RELEASE = { text_scale = true } -- réglages qui reconstruisent l'interface : jamais pendant que le doigt tient le curseur
+local RESTORE_WINDOW = 1 -- secondes : un nouveau rendu aussi proche du précédent est une reconstruction (taille du texte, langue, rotation)
+-- Endroit de la page au moment de la fermeture : ligne la plus haute encore visible et son décalage (l'échelle peut avoir changé entre-temps).
+local lastPlace: { row: string, offset: number, at: number }? = nil
 
 -- env : { setSetting(key, value), setLanguage(code), resetSettings(), replayTutorial() }
 function SettingsScreen.render(container: Instance, ctx, env)
@@ -25,6 +34,7 @@ function SettingsScreen.render(container: Instance, ctx, env)
 	local updaters = {}
 	local refreshActions
 	local connections = {}
+	local rowsByName: { { name: string, row: GuiObject } } = {}
 	local order = 0
 	local function nextOrder(): number
 		order += 1
@@ -36,7 +46,10 @@ function SettingsScreen.render(container: Instance, ctx, env)
 	end
 
 	-- Dimensions des groupes : une carte de glace claire par groupe (titre + rangées), hauteur calculée sur les marges du kit.
-	local rowH = ctx.size(54)
+	-- Téléphone en portrait : nom au-dessus, commande sur toute la largeur (à côté du nom, « − », « + » et la piste se recouvraient).
+	local stacked = ctx.profile.compact and not ctx.profile.landscape
+	local nameH = if stacked then ctx.px(30) else 0
+	local rowH = ctx.size(54) + nameH
 	local rowGap = ctx.px(6)
 	local titleH = ctx.px(30)
 	local insets = W.insets("panel_frost", 0.3 * ctx.profile.scale, 0.8)
@@ -61,19 +74,21 @@ function SettingsScreen.render(container: Instance, ctx, env)
 	-- Téléphone (menu compact) : la zone de commande prend 70 % de la rangée pour que la piste du curseur reste utilisable.
 	local labelFrac = if ctx.profile.compact then 0.3 else 0.4
 
-	local function rowFrame(body: Frame, labelText: string, withIcon: boolean?): (Frame, ImageLabel?)
+	local function rowFrame(body: Frame, key: string, withIcon: boolean?): (Frame, ImageLabel?)
+		local labelText = ctx.t("ui.settings." .. key .. ".label")
 		local row = W.frame(body, {
 			Size = UDim2.new(1, 0, 0, rowH),
 			LayoutOrder = nextOrder(),
 			Name = "Row",
 		})
+		table.insert(rowsByName, { name = key, row = row })
 		local icon = nil
 		local offset = 0
 		if withIcon then
 			local side = ctx.px(28)
 			icon = W.icon(row, "icon_sound_on", {
 				size = side,
-				position = UDim2.new(0, 0, 0.5, 0),
+				position = if stacked then UDim2.fromOffset(0, nameH / 2) else UDim2.new(0, 0, 0.5, 0),
 				anchor = Vector2.new(0, 0.5),
 				name = "SoundIcon",
 			})
@@ -83,22 +98,25 @@ function SettingsScreen.render(container: Instance, ctx, env)
 			text = labelText,
 			style = "bodyDark",
 			position = UDim2.new(0, offset, 0, 0),
-			sizeUDim = UDim2.new(labelFrac, -4 - offset, 1, 0),
+			sizeUDim = if stacked then UDim2.new(1, -(offset + ctx.px(60)), 0, nameH) else UDim2.new(labelFrac, -4 - offset, 1, 0),
 			name = "Name",
 		})
 		return row, icon
 	end
 
 	local function controlArea(row: Frame): Frame
+		if stacked then
+			return W.frame(row, { Size = UDim2.new(1, 0, 1, -nameH), Position = UDim2.fromOffset(0, nameH), Name = "Control" })
+		end
 		return W.frame(row, { Size = UDim2.new(1 - labelFrac, 0, 1, 0), Position = UDim2.new(labelFrac, 0, 0, 0), Name = "Control" })
 	end
 
 	local function sliderRow(body: Frame, key: string)
 		local s = spec[key]
-		local row, soundIcon = rowFrame(body, ctx.t("ui.settings." .. key .. ".label"), string.sub(key, 1, 7) == "volume_")
+		local row, soundIcon = rowFrame(body, key, string.sub(key, 1, 7) == "volume_")
 		local area = controlArea(row)
 		local btnW = ctx.size(48)
-		local valueW = ctx.px(56)
+		local valueW = if stacked then 0 else ctx.px(56) -- empilé : la valeur est sur la ligne du nom
 		local minus = W.button(ctx, area, {
 			text = "−",
 			sizeUDim = UDim2.new(0, btnW, 1, 0),
@@ -116,14 +134,14 @@ function SettingsScreen.render(container: Instance, ctx, env)
 				env.setSetting(key, State.settings[key] + s.step)
 			end,
 		})
-		local valueLabel = W.label(ctx, area, {
+		local valueLabel = W.label(ctx, if stacked then row else area, {
 			text = "",
 			size = 20,
 			number = true,
 			dark = true,
 			alignX = Enum.TextXAlignment.Right,
-			sizeUDim = UDim2.new(0, valueW, 1, 0),
-			position = UDim2.new(1, -valueW, 0, 0),
+			sizeUDim = if stacked then UDim2.fromOffset(ctx.px(56), nameH) else UDim2.new(0, valueW, 1, 0),
+			position = if stacked then UDim2.new(1, -ctx.px(56), 0, 0) else UDim2.new(1, -valueW, 0, 0),
 			name = "Value",
 		})
 		-- Zone de capture tactile (hauteur >= cible minimale) autour de la piste visuelle.
@@ -186,26 +204,46 @@ function SettingsScreen.render(container: Instance, ctx, env)
 			name = "Knob",
 			z = 3,
 		})
-		local dragging = false
+		local gesture: any = nil -- geste en cours (SliderGesture)
+		local finger: InputObject? = nil -- doigt qui tient CE curseur : les autres doigts sont ignorés
 		local dragStart = 0
+		local preview: number? = nil -- valeur montrée pendant le geste, pas encore appliquée (COMMIT_ON_RELEASE)
+		local show
 		local function setFromX(x: number)
 			local frac = math.clamp((x - track.AbsolutePosition.X) / math.max(1, track.AbsoluteSize.X), 0, 1)
-			env.setSetting(key, s.min + frac * (s.max - s.min))
+			local value = s.min + frac * (s.max - s.min)
+			if COMMIT_ON_RELEASE[key] then
+				preview = Settings.sanitizeValue(UI.Settings, key, value, State.settings[key])
+				show()
+			else
+				env.setSetting(key, value)
+			end
+		end
+		local function isPointer(input: InputObject): boolean
+			return input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch
 		end
 		table.insert(
 			connections,
 			hit.InputBegan:Connect(function(input: InputObject)
-				if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-					dragging = true
+				if isPointer(input) and gesture == nil then
+					local touch = input.UserInputType == Enum.UserInputType.Touch
+					finger = if touch then input else nil
+					gesture = SliderGesture.begin(input.Position.X, input.Position.Y, touch)
 					dragStart = State.settings[key]
-					setFromX(input.Position.X)
+					if gesture.state == "drag" then
+						setFromX(input.Position.X)
+					end
 				end
 			end)
 		)
 		table.insert(
 			connections,
 			UserInputService.InputChanged:Connect(function(input: InputObject)
-				if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+				if gesture == nil or (if finger then input ~= finger else input.UserInputType ~= Enum.UserInputType.MouseMovement) then
+					return
+				end
+				if SliderGesture.move(gesture, input.Position.X, input.Position.Y) then
+					scroll.ScrollingEnabled = false -- le doigt règle : la page ne bouge plus sous lui
 					setFromX(input.Position.X)
 				end
 			end)
@@ -213,16 +251,28 @@ function SettingsScreen.render(container: Instance, ctx, env)
 		table.insert(
 			connections,
 			UserInputService.InputEnded:Connect(function(input: InputObject)
-				if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-					if dragging and State.settings[key] ~= dragStart then
-						ctx.sound("ui_click") -- retour sonore au relâchement du curseur
-					end
-					dragging = false
+				if gesture == nil or not isPointer(input) or (finger ~= nil and input ~= finger) then
+					return
+				end
+				-- geste repris par le système ou par le défilement : ni appui, ni réglage
+				local cancelled = input.UserInputState == Enum.UserInputState.Cancel
+				if not cancelled and SliderGesture.finish(gesture, input.Position.X, input.Position.Y) then
+					setFromX(input.Position.X)
+				end
+				gesture, finger = nil, nil
+				scroll.ScrollingEnabled = true
+				if preview ~= nil then
+					local value = preview
+					preview = nil
+					env.setSetting(key, value)
+				end
+				if State.settings[key] ~= dragStart then
+					ctx.sound("ui_click") -- retour sonore au relâchement du curseur
 				end
 			end)
 		)
-		table.insert(updaters, function()
-			local v = State.settings[key]
+		show = function()
+			local v = if preview ~= nil then preview else State.settings[key]
 			local frac = math.clamp((v - s.min) / (s.max - s.min), 0, 1)
 			fill.Visible = frac > 0.002
 			fill.Size = UDim2.fromScale(frac, 1)
@@ -238,7 +288,8 @@ function SettingsScreen.render(container: Instance, ctx, env)
 			-- aux bornes : bouton grisé mais toujours sélectionnable (le focus manette ne disparaît pas)
 			W.setDim(minus, v <= s.min)
 			W.setDim(plus, v >= s.max)
-		end)
+		end
+		table.insert(updaters, show)
 	end
 
 	local function optionText(key: string, option: any): string
@@ -250,7 +301,7 @@ function SettingsScreen.render(container: Instance, ctx, env)
 
 	local function choiceRow(body: Frame, key: string)
 		local s = spec[key]
-		local row = rowFrame(body, ctx.t("ui.settings." .. key .. ".label"))
+		local row = rowFrame(body, key)
 		local area = controlArea(row)
 		W.list(area, false, 4)
 		local buttons = {}
@@ -274,7 +325,7 @@ function SettingsScreen.render(container: Instance, ctx, env)
 	end
 
 	local function toggleRow(body: Frame, key: string)
-		local row = rowFrame(body, ctx.t("ui.settings." .. key .. ".label"))
+		local row = rowFrame(body, key)
 		local area = controlArea(row)
 		local toggleH = ctx.size(48)
 		local stateLabel = W.label(ctx, area, {
@@ -437,7 +488,43 @@ function SettingsScreen.render(container: Instance, ctx, env)
 		end
 	end)
 
+	-- Reconstruction de l'interface (taille du texte, langue) : la page revient à la ligne que le joueur regardait.
+	table.insert(rowsByName, { name = "_languages", row = langBox })
+	table.insert(rowsByName, { name = "_actions", row = actions })
+	local place = lastPlace
+	lastPlace = nil
+	if place and os.clock() - place.at < RESTORE_WINDOW then
+		local function restore()
+			for _, r in rowsByName do
+				if r.name == place.row then
+					local y = r.row.AbsolutePosition.Y - scroll.AbsolutePosition.Y + scroll.CanvasPosition.Y - place.offset
+					scroll.CanvasPosition = Vector2.new(0, math.max(0, y))
+				end
+			end
+		end
+		restore()
+		-- la hauteur du contenu (AutomaticCanvasSize) n'est connue qu'après la mise en page : la position est reposée quand elle arrive
+		local canvasConn = scroll:GetPropertyChangedSignal("AbsoluteCanvasSize"):Connect(restore)
+		table.insert(connections, canvasConn)
+		task.defer(function()
+			if scroll.Parent then
+				restore()
+			end
+		end)
+		task.delay(RESTORE_WINDOW / 2, function()
+			canvasConn:Disconnect() -- ensuite, la page appartient au joueur
+		end)
+	end
+
 	return function()
+		local top = scroll.AbsolutePosition.Y
+		for _, r in rowsByName do
+			local y = r.row.AbsolutePosition.Y
+			if y + r.row.AbsoluteSize.Y > top + 1 then
+				lastPlace = { row = r.name, offset = y - top, at = os.clock() }
+				break
+			end
+		end
 		stateConn.disconnect()
 		for _, conn in connections do
 			conn:Disconnect()

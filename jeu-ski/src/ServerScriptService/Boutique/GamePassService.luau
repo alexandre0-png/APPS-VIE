@@ -73,8 +73,13 @@ end
 function GamePassService.syncItems(player: Player)
 	for key, pass in Products.GamePasses do
 		local owned = core:owns(player.UserId, key) == true
-		if owned and pass.items then
-			deps_.inventory.grantMany(player, pass.items)
+		if owned then
+			-- Passe acheté sur le site Roblox, ou confirmé après le départ du joueur : l'historique le montre aussi (idempotent, une entrée par
+			-- passe ; la date est celle de la première constatation, Roblox ne donne pas celle de l'achat).
+			pcall(deps_.history.recordGamePass, player, key, pass.robux, pass.id)
+			if pass.items then
+				deps_.inventory.grantMany(player, pass.items)
+			end
 		end
 	end
 end

@@ -20,6 +20,10 @@ local EMPTY_MODEL = { runs = {}, lifts = {}, pois = {}, zones = {}, discoveredCo
 -- Pistes exposées : les pistes de développement ne sont listées qu'en Studio.
 local Tracks = { List = TracksConfig.list(workspace:GetAttribute("DevTracks") == true) }
 local c = Theme.c
+local GO_COOLDOWN = 8 -- secondes entre deux « Aller au départ » (même délai que l'anti-rebond de l'envoi, UIController.DEBOUNCE)
+local HIT_RADIUS_TOUCH = 22 -- px : zone utile de 44 px autour d'un point ou d'un tracé, au doigt
+local HIT_RADIUS_POINTER = 12
+local goUntil = 0 -- module : le délai survit à la fermeture de la carte (rouvrir ne rend pas le bouton actif mais sans effet)
 
 local function segment(parent: Instance, canvasSize: Vector2, a: { number }, b: { number }, thickness: number, color: Color3, z: number)
 	local ax, ay = a[1] * canvasSize.X, a[2] * canvasSize.Y
@@ -41,18 +45,30 @@ end
 function MapScreen.render(container: Instance, ctx, env)
 	local root = W.frame(container, { Size = UDim2.fromScale(1, 1), Name = "Map" })
 	W.padding(root, ctx.px(10))
-	local compact = ctx.profile.compact
+	-- Empilé seulement en portrait. Téléphone couché (short) : la carte prend toute la hauteur à gauche, les onglets passent à droite.
+	local stacked = ctx.profile.compact and not ctx.profile.landscape
+	local short = ctx.profile.short == true
+	local mapFrac = if short then 0.52 else 0.62
 	local alive = true
 
 	-- Onglets Carte / Carnet : le dessin de la carte (zone « MapArea ») reste inchangé ; le carnet occupe la même zone.
 	local tabsH = ctx.size(46)
 	local areaTop = tabsH + ctx.px(8)
-	local mapArea = W.frame(root, { Size = UDim2.new(1, 0, 1, -areaTop), Position = UDim2.new(0, 0, 0, areaTop), Name = "MapArea" })
-	local bookArea = W.frame(root, { Size = UDim2.new(1, 0, 1, -areaTop), Position = UDim2.new(0, 0, 0, areaTop), Name = "BookArea", Visible = false })
+	local mapArea = W.frame(root, {
+		Size = if short then UDim2.fromScale(1, 1) else UDim2.new(1, 0, 1, -areaTop),
+		Position = UDim2.new(0, 0, 0, if short then 0 else areaTop),
+		Name = "MapArea",
+	})
+	local bookArea = W.frame(root, {
+		Size = if short then UDim2.new(mapFrac, -6, 1, 0) else UDim2.new(1, 0, 1, -areaTop),
+		Position = UDim2.new(0, 0, 0, if short then 0 else areaTop),
+		Name = "BookArea",
+		Visible = false,
+	})
 	local showTab
 
 	local canvasHolder = W.frame(mapArea, {
-		Size = if compact then UDim2.new(1, 0, 0.5, -4) else UDim2.new(0.62, -6, 1, 0),
+		Size = if stacked then UDim2.new(1, 0, 0.5, -4) else UDim2.new(mapFrac, -6, 1, 0),
 		Name = "CanvasHolder",
 	})
 	-- Cadre de glace autour de la carte (habillage seul : le dessin de la carte est inchangé).
@@ -70,8 +86,8 @@ function MapScreen.render(container: Instance, ctx, env)
 	canvas.Position = UDim2.fromScale(0.5, 0.5)
 
 	local side = W.frame(mapArea, {
-		Size = if compact then UDim2.new(1, 0, 0.5, -4) else UDim2.new(0.38, -6, 1, 0),
-		Position = if compact then UDim2.new(0, 0, 0.5, 4) else UDim2.new(0.62, 6, 0, 0),
+		Size = if stacked then UDim2.new(1, 0, 0.5, -4) else UDim2.new(1 - mapFrac, -6, 1, if short then -areaTop else 0),
+		Position = if stacked then UDim2.new(0, 0, 0.5, 4) else UDim2.new(mapFrac, 6, 0, if short then areaTop else 0),
 		Name = "Side",
 	})
 	local sideScroll = W.scroll(side, { name = "SideScroll" })
@@ -111,7 +127,7 @@ function MapScreen.render(container: Instance, ctx, env)
 	local infoInsets = W.insets("panel_frost", 0.3 * ctx.profile.scale, 0.8)
 	local _, infoBody = W.card(ctx, sideScroll, {
 		sizeUDim = UDim2.new(1, 0, 0, math.ceil(infoInsets.top + infoInsets.bottom + ctx.px(72))),
-		order = 5,
+		order = if short then 0 else 5, -- peu de hauteur : la sélection d'abord
 		name = "InfoCard",
 	})
 	local info = W.label(ctx, infoBody, {
@@ -141,26 +157,39 @@ function MapScreen.render(container: Instance, ctx, env)
 			redraw()
 		end,
 	})
-	-- « Aller au départ » : visible quand une piste est sélectionnée ; le serveur décide (licence, secteur, état). Délai local de 8 s.
-	local GO_COOLDOWN = 8
+	-- « Aller au départ » : visible quand une piste est sélectionnée ; le serveur décide (licence, secteur, état). Posé SOUS la liste défilante,
+	-- jamais dedans : atteignable sans défiler. Délai local affiché en secondes sur le bouton.
+	local goH = ctx.size(48)
 	local goBtn
-	local goUntil = 0
+	local ticking = false
 	refreshGo = function()
 		if not goBtn then
 			return
 		end
-		local waiting = os.clock() < goUntil
+		local left = math.ceil(goUntil - os.clock())
+		local waiting = left > 0
 		goBtn.Visible = selected ~= nil and selected.kind == "track" and env ~= nil and env.goToStart ~= nil
+		sideScroll.Size = UDim2.new(1, 0, 1, if goBtn.Visible then -(goH + ctx.px(6)) else 0)
 		W.setDisabled(goBtn, waiting)
 		local label = W.buttonLabel(goBtn)
 		if label then
-			label.Text = if waiting then ctx.t("ui.map.gostart.wait.btn") else ctx.t("ui.map.gostart.btn")
+			label.Text = if waiting then ctx.t("ui.map.gostart.wait.btn") .. " " .. left .. " s" else ctx.t("ui.map.gostart.btn")
+		end
+		if waiting and not ticking then
+			ticking = true
+			task.delay(math.max(goUntil - os.clock() - (left - 1), 0.05), function() -- au prochain changement de seconde
+				ticking = false
+				if alive then
+					refreshGo()
+				end
+			end)
 		end
 	end
-	goBtn = W.button(ctx, sideScroll, {
+	goBtn = W.button(ctx, side, {
 		text = ctx.t("ui.map.gostart.btn"),
-		sizeUDim = UDim2.new(1, 0, 0, ctx.size(48)),
-		order = 6,
+		sizeUDim = UDim2.new(1, 0, 0, goH),
+		position = UDim2.fromScale(0, 1),
+		anchor = Vector2.new(0, 1),
 		name = "GoToStart",
 		visible = false,
 		kind = "primary",
@@ -171,11 +200,12 @@ function MapScreen.render(container: Instance, ctx, env)
 			if env.goToStart(selected.id) then
 				goUntil = os.clock() + GO_COOLDOWN
 				refreshGo()
-				task.delay(GO_COOLDOWN + 0.1, function()
-					if alive then
-						refreshGo()
-					end
-				end)
+			else
+				-- rien n'est parti (remote absente, envoi en échec) : jamais un clic muet
+				ctx.sound("ui_erreur")
+				if env.toast then
+					env.toast(ctx.t("ui.common.error.body"), true)
+				end
 			end
 		end,
 	})
@@ -185,7 +215,7 @@ function MapScreen.render(container: Instance, ctx, env)
 		Name = "Filters", -- hauteur posée par rebuildLists (nombre de rangées de 3)
 	})
 	W.create("UIGridLayout", {
-		CellSize = UDim2.new(0.33, -4, 0, ctx.size(48)),
+		CellSize = if short then UDim2.new(0.5, -4, 0, ctx.size(48)) else UDim2.new(0.33, -4, 0, ctx.size(48)),
 		CellPadding = UDim2.fromOffset(4, 4),
 		SortOrder = Enum.SortOrder.LayoutOrder,
 	}, filterBox)
@@ -265,7 +295,7 @@ function MapScreen.render(container: Instance, ctx, env)
 				order += 1
 			end
 		end
-		local rows = math.ceil(order / 3)
+		local rows = math.ceil(order / (if short then 2 else 3))
 		filterBox.Size = UDim2.new(1, 0, 0, rows * ctx.size(48) + (rows - 1) * 4)
 		for i, r in MapModel.filterRuns(model, filter) do
 			local row = W.button(ctx, runBox, {
@@ -585,6 +615,8 @@ function MapScreen.render(container: Instance, ctx, env)
 		},
 		current = "map",
 		height = tabsH,
+		sizeUDim = if short then UDim2.new(1 - mapFrac, -6, 0, tabsH) else nil,
+		position = if short then UDim2.new(mapFrac, 6, 0, 0) else nil,
 		name = "MapTabs",
 		onSelect = showTab,
 	})
@@ -597,13 +629,16 @@ function MapScreen.render(container: Instance, ctx, env)
 				return
 			end
 			local rel = input.Position - canvas.AbsolutePosition
-			local radius = if ctx.profile.platform == "touch" then 0.05 else 0.03
-			local hit = MapModel.hitTest(model, rel.X / size.X, rel.Y / size.Y, radius)
+			local radius = if input.UserInputType == Enum.UserInputType.Touch then HIT_RADIUS_TOUCH else HIT_RADIUS_POINTER
+			local shown = table.clone(model)
+			shown.runs = MapModel.filterRuns(model, filter) -- une piste masquée par le filtre ne se sélectionne pas
+			local hit = MapModel.hitTest(shown, rel.X, rel.Y, size.X, size.Y, radius)
 			if hit then
 				ctx.sound("ui_click")
 			end
 			pick(hit)
 			rebuildLists()
+			sideScroll.CanvasPosition = Vector2.zero -- la fiche de l'élément touché est en haut de la colonne
 		end
 	end)
 	local sizeConn = canvas:GetPropertyChangedSignal("AbsoluteSize"):Connect(redraw)

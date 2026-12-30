@@ -51,6 +51,7 @@ k("ui.hud.checkpoint.label", "Prochain point de contrôle", "Next checkpoint", "
 -- Disciplines (choix du tutoriel) -----------------------------------------------------------------
 k("ui.discipline.ski.btn", "Ski", "Ski", "Esquí", "Ski", "Esqui", "Sci")
 k("ui.discipline.snowboard.btn", "Snowboard", "Snowboard", "Snowboard", "Snowboard", "Snowboard", "Snowboard")
+k("ui.settings.discipline.label", "Discipline", "Discipline", "Disciplina", "Disziplin", "Disciplina", "Disciplina")
 
 -- Difficultés, remontées, lieux -------------------------------------------------------------------
 k("ui.diff.green.label", "Verte", "Green", "Verde", "Grün", "Verde", "Verde")
@@ -253,7 +254,7 @@ k(
 k("live.xp_weekend.name", "Week-end double XP", "Double XP weekend", "Fin de semana de XP doble", "Doppel-XP-Wochenende", "Fim de semana de XP a dobrar", "Weekend doppia XP")
 k("live.daily_challenge.name", "Défi du jour", "Daily challenge", "Desafío del día", "Tagesherausforderung", "Desafio do dia", "Sfida del giorno")
 k("live.weekly_race.name", "Course de la communauté", "Community race", "Carrera de la comunidad", "Community-Rennen", "Corrida da comunidade", "Gara della community")
-k("ui.settings.camera_sensitivity.label", "Sensibilité caméra", "Camera sensitivity", "Sensibilidad de cámara", "Kameraempfindlichkeit", "Sensibilidade da câmara", "Sensibilità fotocamera")
+k("ui.settings.camera_sensitivity.label", "Sensibilité caméra", "Camera sensitivity", "Sensibilidad de cámara", "Kamera: Empfindlichkeit", "Sensibilidade da câmara", "Sensibilità fotocamera")
 k("ui.settings.text_scale.label", "Taille du texte", "Text size", "Tamaño del texto", "Textgröße", "Tamanho do texto", "Dimensione del testo")
 k("ui.settings.turn_assist.label", "Aide au virage", "Turn assist", "Ayuda en curvas", "Kurvenhilfe", "Ajuda em curvas", "Aiuto in curva")
 k("ui.settings.camera_shake.label", "Secousses de caméra", "Camera shake", "Sacudidas de cámara", "Kamerawackeln", "Tremor da câmara", "Scosse della camera")

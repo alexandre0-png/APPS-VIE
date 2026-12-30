@@ -114,7 +114,8 @@ function OutfitsModel.normalizeApply(raw: any)
 			end
 		end
 	end
-	return { ok = true, skipped = math.min(skipped, 99), slots = OutfitsModel.clampSlots(raw.slots) }
+	-- colors : couleurs effectives après application (brutes : ColorsModel les valide), nil si le serveur n'en dit rien
+	return { ok = true, skipped = math.min(skipped, 99), slots = OutfitsModel.clampSlots(raw.slots), colors = if type(raw.colors) == "table" then raw.colors else nil }
 end
 
 -- Résumé d'un emplacement : { empty, count, names = { <= PreviewNames noms }, more = objets non listés }.

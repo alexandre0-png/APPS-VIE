@@ -424,11 +424,11 @@ end)
 H.test("carte : sélection par pointeur (hit test)", function()
 	local disc = { z1 = true }
 	local m = MapModel.build(fixtureTracks, fixtureLayout, UI, disc)
-	H.eq(MapModel.hitTest(m, 0.7, 0.1, 0.03).id, "b")
-	H.eq(MapModel.hitTest(m, 0.55, 0.56, 0.03).id, "p2")
-	H.eq(MapModel.hitTest(m, 0.3, 0.8, 0.02), nil)
+	H.eq(MapModel.hitTest(m, 0.7, 0.1, 1, 1, 0.03).id, "b")
+	H.eq(MapModel.hitTest(m, 0.55, 0.56, 1, 1, 0.03).id, "p2")
+	H.eq(MapModel.hitTest(m, 0.3, 0.8, 1, 1, 0.02), nil)
 	local hidden = MapModel.build(fixtureTracks, fixtureLayout, UI, {})
-	H.eq(MapModel.hitTest(hidden, 0.55, 0.56, 0.03), nil, "lieu masqué non sélectionnable")
+	H.eq(MapModel.hitTest(hidden, 0.55, 0.56, 1, 1, 0.03), nil, "lieu masqué non sélectionnable")
 end)
 
 ----------------------------------------------------------------------------------------------------
