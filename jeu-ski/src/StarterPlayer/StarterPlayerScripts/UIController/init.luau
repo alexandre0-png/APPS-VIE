@@ -771,7 +771,10 @@ local function bindRemotes()
 						end
 					end
 					local recap = DescentModel.recap(payload)
-					if recap and views then
+					-- Descente courue en course : la carte de résultat suffit (les gains s'affichent à part). Les deux cartes s'ouvraient l'une sur
+					-- l'autre, dans un ordre ou dans l'autre selon le réseau.
+					local racing = replay.race ~= nil and replay.race.phase == "running"
+					if recap and views and not racing and not views.race.cardOpen() then
 						views.recap.show(recap, payload.trackId)
 					end
 					for _, m in DescentModel.messages(view) do

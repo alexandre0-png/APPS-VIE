@@ -307,6 +307,43 @@ test("récapitulatif « piste répétée » : nomme une piste ouverte jamais fai
 end)
 
 ----------------------------------------------------------------------------------------------------
+for _, order in { "course puis descente", "descente puis course" } do
+	test("fin de course, " .. order .. " : une seule carte, jamais le récapitulatif par-dessus", function()
+		local pl = join(if order == "course puis descente" then 2850 else 2851, DESKTOP, with({}), 0, 260)
+		local Router
+		ctx:onServer(function()
+			Router = ctx:smod("ServerScriptService", "RemoteRouter")
+			for _, phase in { "lobby", "running" } do
+				Router.fire("RaceState", pl.sp, { raceId = "r_test", phase = phase, trackId = "verte_prairie", mode = "time_trial", startAt = 0, runners = 1 })
+			end
+		end)
+		ctx:run(1)
+		local function descent()
+			Router.fire("DescentResult", pl.sp, {
+				kind = "descent",
+				rewarded = true,
+				counted = true,
+				coins = 40,
+				xp = 20,
+				trackId = "verte_prairie",
+				discoveries = {},
+				cooldownSec = 0,
+				recap = { distance = 1100, durationSec = 22, avgSpeed = 40, maxSpeed = 60, tricks = 0, repeatMultiplier = 1 },
+				progress = { level = 5, levelBefore = 5, xpIntoLevel = 40, xpIntoLevelBefore = 27, xpToNext = 100 },
+			})
+		end
+		local function race()
+			Router.fire("RaceResult", pl.sp, { raceId = "r_test", trackId = "verte_prairie", mode = "time_trial", status = "finished", rank = 1, runners = 1, time = 22.4 })
+		end
+		ctx:onServer(if order == "course puis descente" then race else descent)
+		ctx:run(1)
+		ctx:onServer(if order == "course puis descente" then descent else race)
+		ctx:run(1)
+		H.ok(not shown(find(pl, "Recap", "SkiRecap")), "récapitulatif affiché avec la carte de résultat")
+	end)
+end
+
+----------------------------------------------------------------------------------------------------
 for i, phone in { DESKTOP, B.PHONES[1], B.PORTRAIT } do
 	test(phone.name .. " : premier achat : objets à portée d'abord, puis « Équiper », puis « Équipé » ; rien d'automatique", function()
 		local pl = join(2850 + i, phone, DONE, 573)
