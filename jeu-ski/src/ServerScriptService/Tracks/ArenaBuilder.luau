@@ -90,7 +90,10 @@ function ArenaBuilder.build(arena: any): Model
 		ring.Shape = Enum.PartType.Cylinder
 		ring.Transparency = 0.75
 		ring:SetAttribute("ZoneId", z.id)
-		local pole = part("Mat_" .. z.id, Vector3.new(0.8, 14, 0.8), CFrame.new(z.pos.X, plain.y + 7, z.pos.Z), color, Enum.Material.SmoothPlastic, zones, false)
+		-- mât d'acier et drapeau de toile à la couleur du camp de départ (avant : une barre pleine fluo)
+		local pole = part("Mat_" .. z.id, Vector3.new(0.5, 15, 0.5), CFrame.new(z.pos.X, plain.y + 7.5, z.pos.Z), Color3.fromRGB(176, 180, 186), Enum.Material.Metal, zones, false)
+		local cloth = part("Drapeau_" .. z.id, Vector3.new(0.12, 4, 6.4), CFrame.new(z.pos.X, plain.y + 12.6, z.pos.Z + 3.45), color, Enum.Material.Fabric, zones, false)
+		cloth:SetAttribute("ZoneId", z.id)
 		pole:SetAttribute("ZoneId", z.id)
 	end
 	zones.Parent = model

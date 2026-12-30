@@ -157,8 +157,9 @@ WorldLife.Riders = {
 
 -- Repères du monde hors village (construits par ServerScriptService/Tracks/LandmarkBuilder, repli procédural + ModelName).
 WorldLife.Landmarks = {
-	-- Refuge d'altitude du sommet des Mélèzes : restaurant/refuge, fenêtres et lampe de nuit. Position et lacet en studs / degrés.
-	{ id = "refuge_sommet", name = "Refuge du Sommet", model = "Refuge_Sommet", x = 3200, z = 790, y = 700, size = { 54.5, 32, 46.5 }, yaw = 90, windows = 6, lamp = true },
+	-- Refuge d'altitude du sommet des Mélèzes : restaurant/refuge, fenêtres et lampe de nuit. Position et lacet en studs / degrés. À x = 3200,
+	-- la terrasse et la porte (côté +X) donnaient dans le talus de 5 studs de la piste voisine : 22 studs dégagés devant la terrasse à 3165.
+	{ id = "refuge_sommet", name = "Refuge du Sommet", model = "Refuge_Sommet", x = 3165, z = 790, y = 700, size = { 54.5, 32, 46.5 }, yaw = 90, windows = 6, lamp = true },
 }
 
 -- « Jardin des neiges » (zone débutants, nursery) : bonshommes de neige au bord de la piste Le Petit Pas (s, latéral hors ruban).

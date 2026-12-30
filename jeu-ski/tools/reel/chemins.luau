@@ -63,4 +63,16 @@ for _, l in Lifts.list(false) do
 		end
 	end
 end
+-- lieux à découvrir (récompensés) : à pied depuis la gare haute la plus proche au-dessus ou au même niveau, sinon depuis le village
+for _, poi in require(SSS.Descent.ExplorationPois).List do
+	local p = Vector3.new(poi.pos.X, poi.pos.Y, poi.pos.Z)
+	local from, best = start, (start - p).Magnitude
+	for _, l in Lifts.list(false) do
+		local d = (v(l.top) - p).Magnitude
+		if l.enabled and l.top.y >= p.Y - 30 and d < best then
+			from, best = onGround(v(l.top)), d
+		end
+	end
+	try("lieu " .. poi.id, from, onGround(p))
+end
 return R
