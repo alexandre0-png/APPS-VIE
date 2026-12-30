@@ -88,6 +88,9 @@ local function world(keys)
 		send = function(key, remote, payload)
 			w.clients[key].receive(remote, if type(payload) == "table" then table.clone(payload) else payload)
 		end,
+		others = function()
+			return keys
+		end,
 		playerOf = function(key)
 			return { key = key }
 		end,
@@ -233,6 +236,58 @@ H.test("B : quitter la file — réponse `left`, interface rendue ; demande sans
 	H.eq(w.clients["2"].count("BattleState", function(p)
 		return p.phase == "left"
 	end) - n, 1)
+end)
+
+local function notified(w, key: string, text: string): number
+	return w.clients[key].count("Notify", function(p)
+		return p == text
+	end)
+end
+
+H.test("trois joueurs dans trois modes : files réunies, match formé, déplacés prévenus", function()
+	local w = world({ "1", "2", "3" })
+	w.join("ffa", { "1" })
+	w.join("teams", { "2" })
+	w.join("fort_capture", { "3" })
+	w.run(w.cfg.MergeAfterSeconds - 8, 0.5)
+	H.eq(#w.c.queues.ffa, 1, "pas avant le délai")
+	w.run(w.cfg.LobbySeconds, 0.5)
+	local where = w.c.byPlayer["1"]
+	H.ok(w.c.matches[where], "match formé : " .. tostring(where))
+	H.eq(w.c.matches[where].mode, "ffa", "seul mode possible à trois")
+	H.eq(w.c.byPlayer["2"], where)
+	H.eq(w.c.byPlayer["3"], where)
+	H.eq(notified(w, "1", "battle.queue.merged"), 0)
+	H.eq(notified(w, "2", "battle.queue.merged"), 1)
+	H.eq(notified(w, "3", "battle.queue.merged"), 1)
+end)
+
+H.test("files réunies : le mode le plus demandé l'emporte ; insuffisant à eux tous, rien ne bouge", function()
+	local w = world({ "1", "2", "3", "4" })
+	w.join("teams", { "1", "2", "3" })
+	w.join("ffa", { "4" })
+	w.run(w.cfg.LobbySeconds + 2, 0.5)
+	H.eq(w.c.matches[w.c.byPlayer["4"]].mode, "teams")
+	local v2 = world({ "1", "2" })
+	v2.join("teams", { "1" })
+	v2.join("ffa", { "2" })
+	v2.run(v2.cfg.MergeAfterSeconds + 5, 0.5)
+	H.eq(v2.c.byPlayer["1"], "queue:teams")
+	H.eq(v2.c.byPlayer["2"], "queue:ffa")
+end)
+
+H.test("appel aux joueurs libres : une fois par minute, jamais à un joueur occupé ni quand la file suffit", function()
+	local w = world({ "1", "2", "3", "4", "5" })
+	w.act:claim("3", "race")
+	w.join("ffa", { "1" })
+	H.eq(notified(w, "1", "battle.queue.invite"), 0, "pas à celui qui attend")
+	H.eq(notified(w, "2", "battle.queue.invite"), 1)
+	H.eq(notified(w, "3", "battle.queue.invite"), 0, "en course")
+	w.join("ffa", { "2" })
+	H.eq(notified(w, "4", "battle.queue.invite"), 1, "pas de deuxième appel dans la minute")
+	w.t += w.cfg.InviteCooldownSeconds + 1
+	w.join("ffa", { "4" })
+	H.eq(notified(w, "5", "battle.queue.invite"), 1, "la file suffit : aucun appel")
 end)
 
 H.test("C : parti du match A et entré dans le match B, le joueur ne reçoit plus rien de A (tirs, touches, fin)", function()

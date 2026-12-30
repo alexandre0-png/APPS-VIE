@@ -924,8 +924,9 @@ return function(E)
 		end
 		self.received += 1
 		setParent(c, cpar)
-		if rawget(s, "_c") == "Model" and self.player and P(self.player).Character == s then
-			-- le personnage local vient d'arriver
+		if rawget(s, "_c") == "Player" then
+			-- un autre joueur arrive : Players.PlayerAdded est tiré aussi chez les clients déjà présents
+			peer.services.Players.PlayerAdded:_fire(c)
 		end
 		for _, ch in rawget(s, "_ch") do
 			self:tryAdd(ch)
@@ -1069,6 +1070,9 @@ return function(E)
 			if cowner and P(cowner).Character == c and not rawget(c, "_removingFired") then
 				rawset(c, "_removingFired", true)
 				cowner.CharacterRemoving:_fire(c)
+			end
+			if rawget(s, "_c") == "Player" then
+				self.peer.services.Players.PlayerRemoving:_fire(c)
 			end
 			self.map[s] = nil
 			self.rev[c] = nil

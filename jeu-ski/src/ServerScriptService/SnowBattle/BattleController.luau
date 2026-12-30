@@ -5,6 +5,7 @@
 --   modules = { BattleCore, ProjectilePool, Ballistics, ZoneControl, Matchmaker, Geometry, BattleRewards, RewardBridge },
 --   positionOf(key) -> position serveur | nil, levelOf(key) -> number, discipline(key) -> string?,
 --   send(key, remoteName, payload), playerOf(key), raycast(a, b) -> point | nil,
+--   others? () -> { clés des joueurs présents } (appel aux joueurs libres quand une file manque de monde),
 --   activity? = Competitions/Activity (exclusion mutuelle course/bataille/freestyle), respawn(key, pos, { valid }), setInMatch(key, bool) (attribut de personnage InMatch pour AntiExploit), progression = { reportPlan } }
 
 local Controller = {}
@@ -72,6 +73,26 @@ local function sendQueue(self, mode: string)
 	end
 end
 
+-- Une file manque de monde : les joueurs libres du serveur sont prévenus (ils ne voyaient rien ; trois joueurs pouvaient ne jamais se trouver).
+local function invite(self, mode: string, now: number)
+	if not self.d.others or #(self.queues[mode] or {}) >= self.d.cfg.ModeRules[mode].minPlayers then
+		return
+	end
+	if self.lastInvite and now - self.lastInvite < self.d.cfg.InviteCooldownSeconds then
+		return
+	end
+	local sent = false
+	for _, key in self.d.others() do
+		if not self.byPlayer[key] and not (self.d.activity and self.d.activity:current(key) ~= nil) then
+			self.d.send(key, "Notify", "battle.queue.invite")
+			sent = true
+		end
+	end
+	if sent then
+		self.lastInvite = now
+	end
+end
+
 function Controller:join(key: any, mode: any)
 	local now = self.d.now()
 	local E = Controller.Errors
@@ -98,6 +119,7 @@ function Controller:join(key: any, mode: any)
 		self.d.activity:claim(key, "battle")
 	end
 	sendQueue(self, mode)
+	invite(self, mode, now)
 	return true
 end
 
@@ -249,6 +271,51 @@ local function createMatch(self, mode: string, group, now: number)
 		self.d.send(k, "BattleState", { phase = "countdown", matchId = id, mode = mode, goAt = core.goAt, team = core.players[k].team })
 	end
 	return m
+end
+
+-- Files incomplètes : trois joueurs dans trois modes attendaient 90 s puis échouaient tous. Dès que le plus ancien attend depuis
+-- MergeAfterSeconds, elles sont réunies dans le mode le plus demandé que l'effectif total permet (à égalité : le plus petit effectif requis).
+-- Chacun garde son ancienneté ; les joueurs déplacés sont prévenus.
+local function mergeQueues(self, now: number)
+	local short, total, oldest = {}, 0, math.huge
+	for mode, q in self.queues do
+		if #q > 0 and #q < self.d.cfg.ModeRules[mode].minPlayers then
+			table.insert(short, mode)
+			total += #q
+			for _, e in q do
+				oldest = math.min(oldest, e.queuedAt)
+			end
+		end
+	end
+	if #short < 2 or now - oldest < self.d.cfg.MergeAfterSeconds then
+		return
+	end
+	local target: string? = nil
+	local best, bestMin = -1, math.huge
+	for mode, rules in self.d.cfg.ModeRules do
+		local votes = if table.find(short, mode) then #self.queues[mode] else 0
+		if rules.minPlayers <= total and arenaFor(self, mode, 0) then
+			if votes > best or (votes == best and (rules.minPlayers < bestMin or (rules.minPlayers == bestMin and mode < (target :: string)))) then
+				target, best, bestMin = mode, votes, rules.minPlayers
+			end
+		end
+	end
+	if not target then
+		return
+	end
+	local q = self.queues[target] or {}
+	self.queues[target] = q
+	for _, mode in short do
+		if mode ~= target then
+			for _, e in self.queues[mode] do
+				table.insert(q, e)
+				self.byPlayer[e.key] = "queue:" .. target
+				self.d.send(e.key, "Notify", "battle.queue.merged")
+			end
+			self.queues[mode] = {}
+		end
+	end
+	sendQueue(self, target)
 end
 
 -- Attente trop longue sans assez de joueurs : le joueur est sorti de la file (activité libérée) avec son motif, et le message
@@ -425,6 +492,7 @@ function Controller:tick(now: number)
 			end
 		end
 	end
+	mergeQueues(self, now)
 	for mode in self.d.cfg.ModeRules do
 		formGroups(self, mode, now)
 		expireQueue(self, mode, now)

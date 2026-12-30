@@ -127,6 +127,13 @@ function Service.init(deps)
 				router.fire(remote, player, payload)
 			end
 		end,
+		others = function()
+			local keys = {}
+			for _, p in Players:GetPlayers() do
+				table.insert(keys, keyOf(p))
+			end
+			return keys
+		end,
 		playerOf = function(key)
 			return playersByKey[key]
 		end,

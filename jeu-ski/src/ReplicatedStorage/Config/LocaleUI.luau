@@ -848,6 +848,24 @@ k(
 	"Non sei in nessuna battaglia."
 )
 k(
+	"battle.queue.invite",
+	"Quelqu'un cherche une bataille de boules de neige : menu, Jouer pour le rejoindre !",
+	"Someone is looking for a snowball battle: Menu, Play to join in!",
+	"Alguien busca una batalla de bolas de nieve: ¡Menú, Jugar para unirte!",
+	"Jemand sucht eine Schneeballschlacht: Menü, Spielen zum Mitmachen!",
+	"Alguém procura uma batalha de bolas de neve: Menu, Jogar para entrar!",
+	"Qualcuno cerca una battaglia a palle di neve: Menu, Gioca per unirti!"
+)
+k(
+	"battle.queue.merged",
+	"Files réunies pour jouer plus vite : le mode peut avoir changé.",
+	"Queues merged to play sooner: the mode may have changed.",
+	"Colas unidas para jugar antes: el modo puede haber cambiado.",
+	"Warteschlangen zusammengelegt, damit es schneller losgeht: Der Modus kann sich geändert haben.",
+	"Filas unidas para jogar mais cedo: o modo pode ter mudado.",
+	"Code unite per giocare prima: la modalità può essere cambiata."
+)
+k(
 	"battle.queue.timeout",
 	"Pas assez de joueurs pour une bataille. Essaie un contre-la-montre !",
 	"Not enough players for a battle. Try a time trial!",
@@ -1328,6 +1346,15 @@ k(
 )
 k("ui.guide.distance.label", "{name} · {m} m", "{name} · {m} m", "{name} · {m} m", "{name} · {m} m", "{name} · {m} m", "{name} · {m} m")
 k("ui.level_required.label", "Niveau {n} requis", "Level {n} required", "Nivel {n} requerido", "Stufe {n} erforderlich", "Nível {n} necessário", "Livello {n} richiesto")
+k(
+	"ui.play.present.label",
+	"Il faut {n} joueurs ({count} ici)",
+	"Needs {n} players ({count} here)",
+	"Faltan jugadores: {count}/{n}",
+	"{n} Spieler nötig ({count} hier)",
+	"Faltam jogadores: {count}/{n}",
+	"Mancano giocatori: {count}/{n}"
+)
 k("ui.play.min_players.label", "{n}+ joueurs", "{n}+ players", "{n}+ jugadores", "{n}+ Spieler", "{n}+ jogadores", "{n}+ giocatori")
 k(
 	"ui.play.waiting.label",

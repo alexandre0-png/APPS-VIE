@@ -5,6 +5,7 @@
 -- Pistes triées par niveau requis (Shared/UI/AccessModel) : accessibles d'abord, verrouillées grisées avec « Niveau N requis ».
 -- Le menu reste ouvert jusqu'à l'acceptation du serveur (UIController ferme à la réception de l'état de course, de file ou de concours).
 -- env : { join(trackId, mode), joinBattle?(mode), joinFreestyle?(), toast?(texte), level?() -> niveau du joueur }
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local AccessModel = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UI"):WaitForChild("AccessModel"))
@@ -32,13 +33,35 @@ function PlayScreen.render(container: Instance, ctx, env)
 	local joinButtons: { TextButton } = {}
 	local status: TextLabel? = nil
 
+	-- Modes à plusieurs : sans assez de joueurs sur le serveur, l'attente ne peut pas aboutir (90 s perdues, toute course refusée pendant ce
+	-- temps). Le bouton se grise et dit combien il en manque ; il se rouvre dès que quelqu'un arrive.
+	local crowds: { { btn: TextButton, label: TextLabel, min: number } } = {}
+	local function short(btn: TextButton): boolean
+		for _, c in crowds do
+			if c.btn == btn then
+				return #Players:GetPlayers() < c.min
+			end
+		end
+		return false
+	end
+
 	local function lock(on: boolean)
 		for _, btn in joinButtons do
 			if btn.Parent then
-				btn.Active = not on
-				W.setDim(btn, on)
+				local off = on or short(btn)
+				btn.Active = not off
+				W.setDim(btn, off)
 			end
 		end
+	end
+	local function refreshCrowds()
+		local count = #Players:GetPlayers()
+		for _, c in crowds do
+			if c.label.Parent then
+				c.label.Text = if count < c.min then ctx.t("ui.play.present.label", { n = c.min, count = count }) else ctx.t("ui.play.min_players.label", { n = c.min })
+			end
+		end
+		lock(sending)
 	end
 
 	local function report(text: string)
@@ -105,6 +128,7 @@ function PlayScreen.render(container: Instance, ctx, env)
 				name = "TracksError",
 				onRetry = function()
 					fill()
+					refreshCrowds()
 				end,
 			})
 			ctx.sound("ui_erreur")
@@ -195,6 +219,7 @@ function PlayScreen.render(container: Instance, ctx, env)
 			end
 		end
 		joinButtons = {}
+		crowds = {}
 		sending = false
 		local avail = (if container:IsA("GuiObject") and container.AbsoluteSize.X > 0 then container.AbsoluteSize.X else ctx.px(640)) - ctx.px(24)
 		W.banner(ctx, scroll, "home_bg", { height = ctx.px(120), order = -1 })
@@ -220,25 +245,30 @@ function PlayScreen.render(container: Instance, ctx, env)
 			for i, mode in BoardModel.BattleModes do
 				local cell = W.frame(row, { Name = "Mode_" .. mode, LayoutOrder = i })
 				local rules = Competitions.Battle.ModeRules[mode]
-				W.label(ctx, cell, {
-					text = ctx.t("ui.play.min_players.label", { n = if rules then rules.minPlayers else 2 }),
+				local caption = W.label(ctx, cell, {
+					text = "",
 					size = 16,
 					alignX = Enum.TextXAlignment.Center,
 					sizeUDim = UDim2.new(1, 0, 0, captionH),
 					position = UDim2.new(0, 0, 1, -captionH),
 					name = "MinPlayers",
 				})
-				track(W.button(ctx, cell, {
+				local btn
+				btn = track(W.button(ctx, cell, {
 					text = ctx.t("ui.battle.mode_" .. mode .. ".btn"),
 					kind = "primary",
 					sizeUDim = UDim2.new(1, 0, 1, -captionH),
 					name = "Battle_" .. mode,
 					onClick = function()
+						if short(btn) then
+							return
+						end
 						send(function()
 							env.joinBattle(mode)
 						end)
 					end,
 				}))
+				table.insert(crowds, { btn = btn, label = caption, min = if rules then rules.minPlayers else 2 })
 			end
 		end
 		-- Concours de freestyle : inscription sans argument (FreestyleJoin) ; zone, manches et score sont décidés par le serveur.
@@ -249,30 +279,41 @@ function PlayScreen.render(container: Instance, ctx, env)
 				lockedRow(scroll, park.minLevel, UDim2.new(1, 0, 0, ctx.size(48)), nil, 601)
 				return
 			end
-			W.label(ctx, scroll, {
-				text = ctx.t("ui.play.min_players.label", { n = Competitions.Freestyle.MinPlayers }),
+			local caption = W.label(ctx, scroll, {
+				text = "",
 				size = 16,
 				height = 24,
 				order = 602,
 				alignX = Enum.TextXAlignment.Center,
 				name = "FreestyleMinPlayers",
 			})
-			track(W.button(ctx, scroll, {
+			local btn
+			btn = track(W.button(ctx, scroll, {
 				text = ctx.t("ui.freestyle.join.btn"),
 				kind = "gold",
 				sizeUDim = UDim2.new(1, 0, 0, ctx.size(52)),
 				order = 601,
 				name = "JoinFreestyle",
 				onClick = function()
-					send(env.joinFreestyle)
+					if not short(btn) then
+						send(env.joinFreestyle)
+					end
 				end,
 			}))
+			table.insert(crowds, { btn = btn, label = caption, min = Competitions.Freestyle.MinPlayers })
 		end
 	end
 
 	fill()
+	refreshCrowds()
+	local arrivals = Players.PlayerAdded:Connect(refreshCrowds)
+	local departures = Players.PlayerRemoving:Connect(function()
+		task.defer(refreshCrowds) -- le partant compte encore pendant l'événement
+	end)
 	return function()
 		alive = false
+		arrivals:Disconnect()
+		departures:Disconnect()
 		scroll:Destroy()
 	end
 end
