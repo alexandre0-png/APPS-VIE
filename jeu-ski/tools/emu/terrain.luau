@@ -203,6 +203,24 @@ return function(E)
 			end
 		end
 	end
+	-- calotte par colonne (approximation : la surface réelle du moteur est lissée entre voxels)
+	function T.FillBall(self, center, radius, material)
+		if E.typeof(center) ~= "Vector3" or type(radius) ~= "number" or E.enumTypeName(material) ~= "Material" then
+			error("FillBall : (Vector3, number, Material) attendus", 2)
+		end
+		local store = rawget(self, "_peer").world.terrain
+		for ix = math.floor((center.X - radius) / 4), math.floor((center.X + radius) / 4) do
+			for iz = math.floor((center.Z - radius) / 4), math.floor((center.Z + radius) / 4) do
+				local dx, dz = ix * 4 + 2 - center.X, iz * 4 + 2 - center.Z
+				local h2 = radius * radius - dx * dx - dz * dz
+				local key = colKey(ix, iz)
+				if h2 > 0 and store.top[key] and center.Y + math.sqrt(h2) > store.top[key] then
+					store.top[key] = center.Y + math.sqrt(h2)
+					store.mat[key] = material.Name
+				end
+			end
+		end
+	end
 	function T.Clear(self)
 		rawget(self, "_peer").world.terrain = E.newTerrainStore()
 	end

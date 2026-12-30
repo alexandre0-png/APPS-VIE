@@ -74,6 +74,14 @@ local function build()
 	else
 		warn("[Monde] village non construit : VillageBuilder indisponible")
 	end
+	stage("congères", function()
+		local Shared, Config = ReplicatedStorage:WaitForChild("Shared"), ReplicatedStorage:WaitForChild("Config")
+		local Village = need(Config, "Village")
+		local c = Village.center
+		for _, p in ipairs(need(Shared, "SnowPiles").plan(Village, need(Shared, "VillageKit"), need(Config, "WorldLife"))) do
+			Workspace.Terrain:FillBall(Vector3.new(c.x + p.x, c.y + p.top - p.radius, c.z + p.z), p.radius, Enum.Material.Snow)
+		end
+	end)
 	stage("arènes", function()
 		need(script.Parent, "ArenaBuilder").buildAll()
 	end)

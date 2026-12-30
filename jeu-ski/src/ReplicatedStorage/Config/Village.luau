@@ -84,11 +84,11 @@ return {
 		{ id = "ruelle_ouest", axis = "z", at = -110, a = 8, b = 91, width = 12 },
 		{ id = "ruelle_est", axis = "z", at = 110, a = 8, b = 91, width = 12 },
 		{ id = "avenue", axis = "z", at = 0, a = 70, b = 91, width = 16 },
-		{ id = "promenade", axis = "x", at = -65, a = -20, b = 170, width = 14 },
+		{ id = "promenade", axis = "x", at = -65, a = -20, b = 107, width = 14 }, -- au-delà, la piste de la Vallée recouvrait les pavés (1,5 à 4 studs)
 		{ id = "allee_nord", axis = "z", at = 0, a = -124, b = -30, width = 14 },
 	},
 	-- Structures ajoutées par quartier (faces = rue ou « plaza » : le lacet est calculé et arrondi au quart de tour ; porte vers la cible).
-	-- Centre : hôtels, restaurants, boutiques ; périphérie : chalets et mazots ; front de neige : école, garderie, patinoire ; nord : église, remisage.
+	-- Centre : hôtels, restaurants, boutiques ; périphérie : chalets et mazots ; front de neige : école, garderie, patinoire ; nord : remisage.
 	districts = {
 		{ id = "centre", color = { 196, 160, 120 } },
 		{ id = "peripherie", color = { 120, 88, 60 } },
@@ -134,7 +134,7 @@ return {
 		{ id = "mazot_s1", name = "Mazot", model = "Mazot_A", kind = "mazot", district = "peripherie", dx = -81, dz = 150, size = { 18, 16.6, 16.9 }, faces = "rue_principale" },
 		{ id = "mazot_s2", name = "Mazot", model = "Mazot_B", kind = "mazot", district = "peripherie", dx = 19, dz = 150, size = { 15, 16.7, 14.9 }, faces = "rue_principale" },
 		{ id = "mazot_s3", name = "Mazot", model = "Mazot_A", kind = "mazot", district = "peripherie", dx = 95, dz = 150, size = { 18, 16.6, 16.9 }, faces = "rue_principale" },
-		-- Front de neige (nord de la promenade) : école de ski, garderie, remisage des dameuses, patinoire, église.
+		-- Front de neige (nord de la promenade) : école de ski, garderie, remisage des dameuses, patinoire.
 		{ id = "ecole_ski", name = "École de ski", model = "Ecole_Ski", kind = "school", district = "front_neige", dx = 55, dz = -96, size = { 45.4, 25.2, 36.1 }, faces = "promenade" },
 		{ id = "garderie", name = "Garderie", model = "Garderie", kind = "nursery", district = "front_neige", dx = 100, dz = -94, size = { 26, 20, 26 }, faces = "promenade" },
 		{ id = "remisage", name = "Remisage des dameuses", model = "Remisage_Dameuses", kind = "garage", district = "front_neige", dx = -85, dz = -155, size = { 44, 18, 30 }, yaw = 90, path = false },

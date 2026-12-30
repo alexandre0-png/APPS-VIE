@@ -90,9 +90,12 @@ H.test("F : une manche compte TOUTES les descentes du parc ; l'écran affiche le
 		ctx:fire(pl, "FreestyleJoin")
 		run(0.3)
 	end
-	H.ok(waitFor(function()
-		return last(a, "FreestyleState", "running") ~= nil
-	end, Cfg.LobbySeconds + 5), "manche 1 lancée : " .. C.show(last(a, "FreestyleState") or last(a, "Notify")))
+	H.ok(
+		waitFor(function()
+			return last(a, "FreestyleState", "running") ~= nil
+		end, Cfg.LobbySeconds + 5),
+		"manche 1 lancée : " .. C.show(last(a, "FreestyleState") or last(a, "Notify"))
+	)
 	contest = last(a, "FreestyleState", "running")
 	run(1)
 	table.clear(B.logs[a].FreestyleResult)
@@ -111,9 +114,12 @@ H.test("F : une manche compte TOUTES les descentes du parc ; l'écran affiche le
 		H.eq(live.score, sum(scores), "score de manche affiché = somme des descentes")
 		H.ok(string.find(B.texts(B.hudGui(a)), tostring(sum(scores)), 1, true), "HUD : " .. B.texts(B.hudGui(a)))
 	end
-	H.ok(waitFor(function()
-		return last(a, "FreestyleState", "round_result") ~= nil
-	end, Cfg.RunSeconds), "fin de manche")
+	H.ok(
+		waitFor(function()
+			return last(a, "FreestyleState", "round_result") ~= nil
+		end, Cfg.RunSeconds),
+		"fin de manche"
+	)
 	local ra, rb = last(a, "FreestyleState", "round_result"), last(b, "FreestyleState", "round_result")
 	round1[a], round1[b] = sum(results(a)), sum(results(b))
 	H.eq(ra.score, round1[a], "résultat de manche d'Alice")
@@ -132,9 +138,12 @@ H.test("F : sur une remontée au début de la manche suivante, le joueur est des
 	H.ok(okPrompt, why)
 	run(0.3)
 	H.eq(C.charAttr(ctx, a, "OnLift"), true, "sur la remontée")
-	H.ok(waitFor(function()
-		return I.GetAttribute(a.peer.localPlayer, "LiftStatus") == "riding"
-	end, 9), "siège parti : le client suit le câble")
+	H.ok(
+		waitFor(function()
+			return I.GetAttribute(a.peer.localPlayer, "LiftStatus") == "riding"
+		end, 9),
+		"siège parti : le client suit le câble"
+	)
 	H.ok(waitFor(function()
 		local p = last(a, "FreestyleState", "running")
 		return (p ~= nil and p.round == 2) or last(a, "FreestyleState", "left") ~= nil
@@ -151,9 +160,12 @@ end)
 
 H.test("G : l'écran final dit si la récompense est versée ; un joueur sans descente dans une manche apprend pourquoi il n'est pas classé", function()
 	descend(a, 1)
-	H.ok(waitFor(function()
-		return last(a, "FreestyleState", "ended") ~= nil and last(b, "FreestyleState", "ended") ~= nil
-	end, Cfg.RunSeconds + Cfg.SummaryGraceSeconds + 5), "concours terminé")
+	H.ok(
+		waitFor(function()
+			return last(a, "FreestyleState", "ended") ~= nil and last(b, "FreestyleState", "ended") ~= nil
+		end, Cfg.RunSeconds + Cfg.SummaryGraceSeconds + 5),
+		"concours terminé"
+	)
 	run(0.5)
 	local ea, eb = last(a, "FreestyleState", "ended"), last(b, "FreestyleState", "ended")
 	H.eq(ea.contestId, contest.contestId)
