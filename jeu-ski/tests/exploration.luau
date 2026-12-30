@@ -78,4 +78,19 @@ H.test("textes en 6 langues", function()
 	end
 end)
 
+H.test("chaque lieu à découvrir a quelque chose à voir : une scène connue, ou un décor déjà en place", function()
+	local WorldLife = require("../src/ReplicatedStorage/Config/WorldLife")
+	local Pois = require("../src/ServerScriptService/Descent/ExplorationPois")
+	local kinds = { deck = true, camp = true, cabin = true, summit = true, rest = true, sign = true }
+	local dressed = { arene_neige = true, refuge_sommet = true } -- arène de bataille, refuge d'altitude
+	local ids = {}
+	for _, p in ipairs(Pois.List) do
+		ids[p.id] = true
+		local def = WorldLife.PoiScenes[p.id]
+		H.ok(dressed[p.id] or (def and kinds[def.scene]), p.id .. " : rien à voir")
+	end
+	for id in pairs(WorldLife.PoiScenes) do
+		H.ok(ids[id], id .. " : scène sans lieu")
+	end
+end)
 H.finish("exploration")

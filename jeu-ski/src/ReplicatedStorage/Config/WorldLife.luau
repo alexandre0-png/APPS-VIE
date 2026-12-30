@@ -170,6 +170,22 @@ WorldLife.Landmarks = {
 	{ id = "refuge_sommet", name = "Refuge du Sommet", model = "Refuge_Sommet", x = 3165, z = 790, y = 700, size = { 54.5, 32, 46.5 }, yaw = 90, windows = 6, lamp = true },
 }
 
+-- Scène posée à chaque lieu à découvrir (Tracks/PoiBuilder). Sans entrée : le lieu a déjà son décor (arène, refuge). `yaw` : direction de la
+-- vue en degrés (0 = +Z) ; absent = vers l'aval.
+WorldLife.PoiScenes = {
+	belvedere_prairie = { scene = "deck" },
+	belvedere_panorama = { scene = "deck" },
+	vallee_belvedere = { scene = "deck" },
+	clairiere_ecureuils = { scene = "camp" },
+	cachette_combe = { scene = "camp" },
+	combe_secrete = { scene = "cabin" },
+	sommet_melezes = { scene = "summit", yaw = 0 },
+	sentier_veillee = { scene = "rest", yaw = 45 },
+	sentier_nursery = { scene = "rest", yaw = -45 },
+	gare_melezes = { scene = "sign" },
+	lac_gele = { scene = "sign", yaw = 0 },
+}
+
 -- Rive du lac gelé (Config/World.plains, champ `lake`) : décalages depuis le centre du lac.
 WorldLife.Lake = {
 	rocks = {

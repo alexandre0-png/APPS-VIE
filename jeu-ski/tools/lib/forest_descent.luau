@@ -35,6 +35,11 @@ local function cost(cx: number, cz: number)
 	return costs[key]
 end
 
+-- Oublie les coûts mesurés (nouvelle mesure).
+function M.reset()
+	costs = {}
+end
+
 -- opts : { quality, fps, speed, slow, times = fonction(key) -> réglage }. Retourne { near, meanMs, blocks } : distance (studs) du bord du plus proche
 -- bloc voulu mais absent, au pire de la descente (hors premier remplissage) ; ms de travail par image.
 function M.run(trackId: string, opts: any): any

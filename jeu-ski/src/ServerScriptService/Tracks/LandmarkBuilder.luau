@@ -112,13 +112,13 @@ function LandmarkBuilder.build(): Folder
 	for _, def in ipairs(WorldLife.Landmarks) do
 		refuge(def, root)
 	end
-	local field: any = nil
+	local field = (require(script.Parent:WaitForChild("MountainBuilder")) :: any).entries(false)
 	for _, plain in ipairs(World.plains) do
 		if plain.lake then
-			field = field or (require(script.Parent:WaitForChild("MountainBuilder")) :: any).entries(false)
 			lake(plain, field, root)
 		end
 	end
+	(require(script.Parent:WaitForChild("PoiBuilder")) :: any).build(root, field)
 	-- Jardin des neiges : bonshommes de neige au bord de la piste d'initiation
 	local g = WorldLife.Garden
 	local track = Tracks.get(g.track)
