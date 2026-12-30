@@ -9,11 +9,27 @@ local Lifts = require("../../src/ReplicatedStorage/Config/Lifts")
 local Registry = require("./track_registry")
 
 local M = {}
+
+-- Piste telle que le moteur la restitue : les bosses courtes perdent une part de leur amplitude dans les voxels (TrackKit.MOGUL.engine,
+-- mesuré par tools/reel/bosses.luau). Les autres reliefs sont assez longs pour ne pas bouger.
+local function asBuilt(t: any): any
+	local out = table.clone(t)
+	out.zones = {}
+	for i, z in ipairs(t.zones) do
+		local c = table.clone(z)
+		if z.kind == "moguls" then
+			c.roughness *= TrackKit.MOGUL.engine
+		end
+		out.zones[i] = c
+	end
+	return out
+end
+
 function M.build(): { any }
 	local entries = {}
 	for _, t in ipairs(Registry.all()) do
 		if not t.devOnly then
-			table.insert(entries, WorldField.trackEntry(TrackKit, TrackKit.prepare(t, 4)))
+			table.insert(entries, WorldField.trackEntry(TrackKit, TrackKit.prepare(asBuilt(t), 4)))
 		end
 	end
 	table.insert(entries, WorldField.villageEntry(VillageKit, Village))

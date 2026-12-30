@@ -438,6 +438,7 @@ GlisseConfig.camera = {
 	velocityBlendSpeed = 25, -- au-delà, la caméra suit la vitesse plutôt que l'orientation
 	-- Options de confort (réduction des mouvements)
 	reduced = {
+		verticalAirRate = 9, -- champ de bosses : à 14, chaque petit envol secouait plus la caméra qu'en mode normal
 		fovKick = 0,
 		rollFactor = 0,
 		shakeAmount = 0,

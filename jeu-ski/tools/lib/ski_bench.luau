@@ -24,20 +24,8 @@ local function heightFn(prep: any): (number, number) -> number
 		worldEntries = Entries.build()
 	end
 	local entries = worldEntries :: { any }
-	local fields = false
-	for _, z in ipairs(prep.track.zones) do
-		fields = fields or z.kind == "moguls"
-	end
 	return function(x, z)
-		local h = WorldField.heightAt(entries, x, z) or 0
-		if fields then -- bosses telles que le moteur les restitue
-			local pr = TrackKit.project(prep, x, z)
-			local zone = TrackKit.zoneAt(prep.track, pr.s, pr.lateral)
-			if zone and zone.kind == "moguls" then
-				h -= TrackKit.mogulOffset(zone, pr.s, pr.lateral) * (1 - TrackKit.MOGUL.engine)
-			end
-		end
-		return h
+		return WorldField.heightAt(entries, x, z) or 0
 	end
 end
 

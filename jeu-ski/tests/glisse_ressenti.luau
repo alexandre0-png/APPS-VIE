@@ -378,11 +378,23 @@ end)
 H.test("équité : le même pilote expert n'est jamais plus rapide avec une aide (une piste par couleur)", function()
 	for _, id in { "verte_ecureuils", "bleue_meleze", "rouge_chamois", "noire_bosses" } do
 		local t = byId(id)
+		-- Champ de bosses : chaque envol dépend d'une fraction de stud, un tirage isolé varie de ± 1 s. On compare la moyenne de 8 descentes.
+		local seeds = 1
+		for _, z in t.zones do
+			seeds = if z.kind == "moguls" then 8 else seeds
+		end
 		for _, d in DISC do
-			local off = run(t, d, "expert")
+			local function mean(level: string?): number
+				local sum = 0
+				for seed = 1, seeds do
+					sum += FB.runTrack(cfg, t, d, "expert", seed, if level then { assist = level } else nil).time
+				end
+				return sum / seeds
+			end
+			local off = mean(nil)
 			for _, level in { "light", "strong" } do
-				local a = FB.runTrack(cfg, t, d, "expert", 1, { assist = level })
-				H.ok(a.time >= off.time - 0.25, ("%s %s : expert %.2f s avec aide %s contre %.2f s sans"):format(id, d, a.time, level, off.time))
+				local a = mean(level)
+				H.ok(a >= off - 0.25, ("%s %s : expert %.2f s avec aide %s contre %.2f s sans"):format(id, d, a, level, off))
 			end
 		end
 	end

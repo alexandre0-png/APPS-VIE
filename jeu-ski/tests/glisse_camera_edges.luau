@@ -540,8 +540,8 @@ H.test("mode confort : rotation de la visée pas plus vive qu'en mode normal sur
 	end
 end)
 
--- Cause mesurée : reduced.verticalRate = 6 fait saturer le retard vertical (verticalMaxLag) bien plus souvent ; une fois
--- saturé, le point visé suit le skieur de façon rigide (borne dure de GlisseCameraMath.luau:228), bosses comprises.
+-- Cause mesurée (balayage des paramètres sur le Mur des Bosses) : verticalAirRate, resté à la valeur du mode normal, resserrait le suivi à
+-- chaque petit envol. Le retard maximal et le relèvement n'y changeaient rien.
 H.test("mode confort : mouvement vertical de la caméra plus brusque qu'en mode normal", function()
 	local worst, at = 0, ""
 	for _, r in comfortRows do
