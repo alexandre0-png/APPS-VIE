@@ -13,6 +13,7 @@ local Config = ReplicatedStorage:WaitForChild("Config")
 local Locale = require(Config.Locale)
 local LocaleUI = require(Config.LocaleUI)
 local Tracks = require(Config.Tracks)
+local PerfBudget = require(Config:WaitForChild("PerfBudget"))
 local Remotes = require(ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Client"))
 local Names = Remotes.Names
 local Scene = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("SceneLayout"))
@@ -52,6 +53,7 @@ local function serverNow(): number
 	return Workspace:GetServerTimeNow()
 end
 
+local PANEL_DISTANCE = 260 -- studs : au-delà, un panneau n'est plus lisible, son texte n'est plus dessiné
 local BUILD_RADIUS, DROP_RADIUS, MAX_BUILT = 400, 600, 3
 local WHITE, GOLD = Color3.fromRGB(255, 255, 255), Color3.fromRGB(255, 214, 102)
 local DARK, RED = Color3.fromRGB(28, 36, 50), Color3.fromRGB(200, 40, 40)
@@ -79,6 +81,7 @@ local function panel(p: Part, face: Enum.NormalId, ppu: number): (TextLabel, Sur
 	sg.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
 	sg.PixelsPerStud = ppu
 	sg.LightInfluence = 0
+	sg.MaxDistance = PANEL_DISTANCE
 	sg.Parent = p
 	local l = Instance.new("TextLabel")
 	l.Size = UDim2.fromScale(1, 1)
@@ -277,6 +280,23 @@ raceState.OnClientEvent:Connect(function(state: any)
 	end
 end)
 
+-- Compteur : écrit sur changement ; en qualité 1 et 2, au plus PerfBudget.Hud.textHz fois par seconde (chaque écriture redessine le panneau).
+local shownCounter: { [TextLabel]: string } = setmetatable({}, { __mode = "k" }) :: any
+local lastCounterAt = 0
+local function setCounter(b: Built, value: string, force: boolean?)
+	if shownCounter[b.counter] == value then
+		return
+	end
+	local now = os.clock()
+	local slow = (player:GetAttribute("Ski_Quality") or PerfBudget.Hud.chronoFrameFrom) < PerfBudget.Hud.chronoFrameFrom
+	if slow and not force and now - lastCounterAt < 1 / PerfBudget.Hud.textHz then
+		return
+	end
+	lastCounterAt = now
+	shownCounter[b.counter] = value
+	b.counter.Text = value
+end
+
 RunService.RenderStepped:Connect(function()
 	local b = activeBuilt()
 	if not b or not b.folder.Parent then
@@ -288,10 +308,10 @@ RunService.RenderStepped:Connect(function()
 		setBarrier(b, serverNow() >= active.goAt)
 	end
 	if active.finalTime then
-		b.counter.Text = active.finalTime
+		setCounter(b, active.finalTime, true)
 	elseif active.goAt then
 		local dt = serverNow() - active.goAt
-		b.counter.Text = if dt < 0 then tostring(math.ceil(-dt)) else Feed.formatTime(dt)
+		setCounter(b, if dt < 0 then tostring(math.ceil(-dt)) else Feed.formatTime(dt))
 	end
 end)
 
@@ -416,7 +436,7 @@ raceResult.OnClientEvent:Connect(function(r: any)
 	-- de la piste recommence à se rafraîchir (il ne le fait pas pendant une course)
 	local b = activeBuilt()
 	if b then
-		b.counter.Text = active.finalTime or "0.00"
+		setCounter(b, active.finalTime or "0.00", true)
 		setBarrier(b, true)
 	end
 	current = nil

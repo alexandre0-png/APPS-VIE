@@ -11,6 +11,8 @@ local Config = ReplicatedStorage:WaitForChild("Config")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local AmbientKit = require(Shared:WaitForChild("AmbientKit")) :: any
 local Probe = require(Shared:WaitForChild("PerfProbe")) :: any
+local MoveBatch = require(Shared:WaitForChild("MoveBatch")) :: any
+local PerfBudget = require(Config:WaitForChild("PerfBudget")) :: any
 local GearDress = require(Shared:WaitForChild("GearDress")) :: any
 local PedestrianKit = require(Shared:WaitForChild("PedestrianKit")) :: any
 local NpcSkierKit = require(Shared:WaitForChild("NpcSkierKit")) :: any
@@ -35,7 +37,7 @@ folder.Name = "PedestriansLocal"
 folder:SetAttribute("Planned", #defs) -- lu par World/WorldAuditClient
 folder.Parent = Workspace
 
-type Ped = { def: any, model: Model, parts: { BasePart }, doll: any?, head: { any }? }
+type Ped = { def: any, model: Model, parts: { BasePart }, doll: any?, head: { any }?, vis: number }
 local alive: { [string]: Ped } = {}
 local current: { [string]: boolean } = {}
 
@@ -86,7 +88,7 @@ local function build(def: any, rigged: boolean): Ped
 			table.insert(parts, piece.part)
 		end
 		model.Parent = folder
-		return { def = def, model = model, parts = parts, doll = doll, head = head }
+		return { def = def, model = model, parts = parts, doll = doll, head = head, vis = -1 }
 	end
 	local body = newPart(model, Vector3.new(1.6, 2.6, 1), Color3.fromRGB(c[1], c[2], c[3]), nil)
 	local head = newPart(model, Vector3.new(1.1, 1.1, 1.1), Color3.fromRGB(230, 190, 160), Enum.PartType.Ball)
@@ -94,10 +96,21 @@ local function build(def: any, rigged: boolean): Ped
 	local hat = newPart(model, Vector3.new(1.3, 0.5, 1.3), Color3.fromRGB(240, 240, 245), nil)
 	model.PrimaryPart = body
 	model.Parent = folder
-	return { def = def, model = model, parts = { body, head, legs, hat } }
+	return { def = def, model = model, parts = { body, head, legs, hat }, vis = -1 }
 end
 
-local function place(ped: Ped, t: number, vis: number, dt: number)
+local function setVisible(ped: Ped, vis: number)
+	if vis == ped.vis then
+		return -- écrit seulement à l'aube et au crépuscule
+	end
+	ped.vis = vis
+	for _, p in ipairs(ped.parts) do
+		p.Transparency = 1 - vis
+	end
+end
+
+local batch = MoveBatch.new() -- toutes les pièces de tous les piétons : un seul BulkMoveTo par image
+local function place(ped: Ped, t: number, vis: number, dt: number, poseEvery: number)
 	local st = PedestrianKit.state(ped.def, t)
 	local pos = worldPos(ped.def, st)
 	local yaw
@@ -109,22 +122,23 @@ local function place(ped: Ped, t: number, vis: number, dt: number)
 	-- léger balancement quand il marche
 	if ped.doll then
 		ped.doll.ctl:play(if st.walking then "walk" else "idle")
-		ped.doll:update(dt, CFrame.new(pos + Vector3.new(0, 3, 0)) * CFrame.Angles(0, yaw, 0))
-		GearDress.follow(ped.head or {}, ped.doll.parts[GearDress.HEAD].CFrame)
-		for _, p in ipairs(ped.parts) do
-			p.Transparency = 1 - vis
-		end
+		ped.doll:update(dt, CFrame.new(pos + Vector3.new(0, 3, 0)) * CFrame.Angles(0, yaw, 0), batch, poseEvery)
+		GearDress.follow(ped.head or {}, ped.doll.cframes[GearDress.HEAD], batch)
+		setVisible(ped, vis)
 		return
 	end
 	local bob = if st.walking then math.abs(math.sin(t * 6 + ped.def.phase * 10)) * 0.15 else 0
 	local base = CFrame.new(pos + Vector3.new(0, bob, 0)) * CFrame.Angles(0, yaw, 0)
-	ped.parts[3].CFrame = base * CFrame.new(0, 1, 0)
-	ped.parts[1].CFrame = base * CFrame.new(0, 3.3, 0)
-	ped.parts[2].CFrame = base * CFrame.new(0, 5.15, 0)
-	ped.parts[4].CFrame = base * CFrame.new(0, 5.75, 0)
-	for _, p in ipairs(ped.parts) do
-		p.Transparency = 1 - vis
-	end
+	batch:push(ped.parts[3], base * CFrame.new(0, 1, 0))
+	batch:push(ped.parts[1], base * CFrame.new(0, 3.3, 0))
+	batch:push(ped.parts[2], base * CFrame.new(0, 5.15, 0))
+	batch:push(ped.parts[4], base * CFrame.new(0, 5.75, 0))
+	setVisible(ped, vis)
+end
+
+local function qualityIndex(): number
+	local q = player:GetAttribute("Ski_Quality")
+	return if type(q) == "number" then math.clamp(math.floor(q + 0.5), 1, 4) else AnimConfig.DefaultQuality
 end
 
 local acc = 1
@@ -156,8 +170,7 @@ local function step(dt: number)
 		end
 		for _, def in ipairs(defs) do
 			if current[def.id] and not alive[def.id] then
-				local qv = player:GetAttribute("Ski_Quality")
-				local ncfg = AnimConfig.Npc[if type(qv) == "number" then math.clamp(math.floor(qv + 0.5), 1, 4) else AnimConfig.DefaultQuality]
+				local ncfg = AnimConfig.Npc[qualityIndex()]
 				local riggedNow = 0
 				for _, other in pairs(alive) do
 					if other.doll then
@@ -168,9 +181,11 @@ local function step(dt: number)
 			end
 		end
 	end
+	local poseEvery = PerfBudget.DollPoseEvery[qualityIndex()]
 	for _, ped in pairs(alive) do
-		place(ped, t, vis, dt)
+		place(ped, t, vis, dt, poseEvery)
 	end
+	batch:flush(Workspace)
 end
 RunService.Heartbeat:Connect(function(dt)
 	local t0 = Probe.start()

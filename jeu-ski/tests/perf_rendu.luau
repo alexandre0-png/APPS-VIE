@@ -597,6 +597,10 @@ H.test("triangles : table égale aux FBX, estimation de la scène par modèle", 
 		return {
 			Name = name,
 			Transparency = transparency or 0,
+			LocalTransparencyModifier = 0,
+			GetAttribute = function()
+				return nil
+			end,
 			IsA = function(_, c)
 				return c == class or c == up[class]
 			end,

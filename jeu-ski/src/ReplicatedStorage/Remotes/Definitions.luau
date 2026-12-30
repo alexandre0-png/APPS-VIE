@@ -69,7 +69,7 @@ local Names = {
 	RequestRaceBoard = "RequestRaceBoard", -- Function (trackId, mode, period) -> liste { rank, key, value } classement global course
 	RequestBattleBoard = "RequestBattleBoard", -- Function (mode, period) -> liste { rank, key, value } victoires de bataille
 	RequestProfile = "RequestProfile", -- Function () -> snapshot public
-	ClientPerfReport = "ClientPerfReport", -- (fps, pingMs, memoryMb, qualityLevel)
+	ClientPerfReport = "ClientPerfReport", -- (fps, p10, pingMs, memoryMb, quality, decorCap, touch)
 	SetLanguage = "SetLanguage", -- (langCode)
 	SetSetting = "SetSetting", -- (key, n) réglage joueur encodé (Interface) ; clé et valeur revalidées par PlayerSettings
 	SetTutorialState = "SetTutorialState", -- (status, index) état du tutoriel
@@ -212,10 +212,13 @@ local Definitions = {
 		direction = "c2s",
 		rate = { max = 2, per = 30 },
 		args = {
-			{ type = "number", min = 0, max = 1000 },
-			{ type = "number", min = 0, max = 60000 },
-			{ type = "number", min = 0, max = 65536 },
-			{ type = "number", min = 1, max = 4, integer = true },
+			{ type = "number", min = 0, max = 1000 }, -- fps moyen de la période
+			{ type = "number", min = 0, max = 1000 }, -- p10 des fps
+			{ type = "number", min = 0, max = 60000 }, -- ping (ms)
+			{ type = "number", min = 0, max = 65536 }, -- mémoire (Mo)
+			{ type = "number", min = 1, max = 4, integer = true }, -- Ski_Quality
+			{ type = "number", min = 1, max = 4, integer = true }, -- Ski_DecorCap
+			{ type = "boolean" }, -- appareil tactile
 		},
 	},
 	[Names.SetSetting] = {

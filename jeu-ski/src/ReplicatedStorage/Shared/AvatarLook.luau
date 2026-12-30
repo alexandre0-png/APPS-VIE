@@ -9,6 +9,14 @@
 local AvatarLook = {}
 
 AvatarLook.MaxParts = 8
+AvatarLook.FolderName = "BoutiqueLook" -- dossier du personnage qui porte ces pièces
+
+-- Petites pièces sans importance au loin (World/RemoteGearClient) ; `partName` = « Nom » (pavé) ou « Nom_Clé » (modèle). Le casque, les bottes et
+-- les skis ou la planche n'en font pas partie : la silhouette d'un joueur ne change pas.
+local SMALL: { [string]: boolean } = { Masque = true, Sac = true, BatonG = true, BatonD = true, Accessoire = true, FixationG = true, FixationD = true }
+function AvatarLook.isSmallGear(partName: string): boolean
+	return SMALL[string.match(partName, "^([^_]+)") or partName] == true
+end
 
 -- Teinte par rareté (visuelle uniquement).
 AvatarLook.RarityTint = {

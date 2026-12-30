@@ -143,6 +143,7 @@ scénario. Hors de `check-game.sh` (trop long) : à lancer avant une publication
 | Campagne | Ce qui est joué par les vrais scripts |
 |---|---|
 | `multi`, `decor`, `endurance` | 2 puis 4 joueurs, modèles arrivant en cours de partie, 12 minutes simulées avec recherche de fuites |
+| `mobile` | allègement des téléphones (docs/PERF.md) : sapins plantés, détails et équipement masqués au loin, figurants, rapport groupé |
 | `pistes_1` à `pistes_3` | les 18 pistes descendues au clavier, chrono serveur, récompense, secours, départ du jeu en descente |
 | `remontees` | les 6 remontées, licence refusée, annulation, deux passagers, mort et déconnexion en trajet |
 | `course`, `course_abus` | courses à 2 et 4, slalom, faux départ, téléportation, abandon |

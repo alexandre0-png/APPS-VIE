@@ -84,9 +84,12 @@ end)
 
 H.test("remotes réelles : ClientPerfReport et SetLanguage rejettent les valeurs aberrantes", function()
 	local perf = Defs.Definitions[Defs.Names.ClientPerfReport]
-	H.ok(Validator.checkArgs(perf.args, { 60, 80, 900, 3 }, 4), "rapport normal")
-	H.ok(not Validator.checkArgs(perf.args, { 60, 80, 900, 7 }, 4), "qualité hors 1..4")
-	H.ok(not Validator.checkArgs(perf.args, { 1e9, 80, 900, 3 }, 4), "fps absurde")
+	H.ok(Validator.checkArgs(perf.args, { 60, 41, 80, 900, 3, 2, true }, 7), "rapport normal")
+	H.ok(not Validator.checkArgs(perf.args, { 60, 41, 80, 900, 7, 2, true }, 7), "qualité hors 1..4")
+	H.ok(not Validator.checkArgs(perf.args, { 60, 41, 80, 900, 3, 2.5, true }, 7), "limite de décor non entière")
+	H.ok(not Validator.checkArgs(perf.args, { 1e9, 41, 80, 900, 3, 2, true }, 7), "fps absurde")
+	H.ok(not Validator.checkArgs(perf.args, { 60, 0 / 0, 80, 900, 3, 2, true }, 7), "p10 NaN")
+	H.ok(not Validator.checkArgs(perf.args, { 60, 41, 80, 900, 3, 2, "oui" }, 7), "tactile : booléen seulement")
 	local lang = Defs.Definitions[Defs.Names.SetLanguage]
 	H.ok(Validator.checkArgs(lang.args, { "de" }, 1), "langue ok")
 	H.ok(not Validator.checkArgs(lang.args, { "zz" }, 1), "langue inconnue")

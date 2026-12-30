@@ -8,6 +8,7 @@ local Stats = game:GetService("Stats")
 
 local Names = require(ReplicatedStorage.Remotes.Definitions).Names
 local PerfStats = require(script.PerfStats)
+local ClientPerf = require(script.ClientPerf)
 local Budget = require(script.Parent.DataStoreBudget)
 
 local REPORT_INTERVAL = 60
@@ -17,7 +18,7 @@ local Analytics = {}
 local serverFps = PerfStats.new(120)
 local clientFps = PerfStats.new(500)
 local clientPing = PerfStats.new(500)
-local clientQuality = { 0, 0, 0, 0 }
+local clientGroups = ClientPerf.new() -- par tactile × qualité réellement appliquée
 local providers = {} -- [nom] = fn() -> table
 local last = nil
 
@@ -34,7 +35,7 @@ function Analytics.snapshot()
 		dataStoreBudget = Budget.update(),
 		clientFps = clientFps:summary(),
 		clientPingMs = clientPing:summary(),
-		clientQuality = table.clone(clientQuality),
+		clientGroups = clientGroups:summary(),
 	}
 	for name, fn in providers do
 		local ok, value = pcall(fn)
@@ -58,10 +59,10 @@ end
 function Analytics.init(deps)
 	local router = deps and deps.router
 	if router then
-		router.on(Names.ClientPerfReport, function(_player, fps, pingMs, _memoryMb, quality)
+		router.on(Names.ClientPerfReport, function(_player, fps, p10, pingMs, memoryMb, quality, decorCap, touch)
 			clientFps:push(fps)
 			clientPing:push(pingMs)
-			clientQuality[quality] += 1
+			clientGroups:push(fps, p10, memoryMb, quality, decorCap, touch)
 		end)
 	end
 	local frames, windowStart = 0, os.clock()
@@ -92,6 +93,10 @@ function Analytics.init(deps)
 					s.dataStoreBudget
 				)
 			)
+			local groups = ClientPerf.format(s.clientGroups)
+			if groups then
+				print(groups)
+			end
 		end
 	end)
 end

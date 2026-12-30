@@ -37,11 +37,13 @@ local function refuge(def: any, parent: Instance)
 	local body = part("Body", size, cf, Color3.fromRGB(140, 104, 72), Enum.Material.Wood, model, true)
 	part("Roof", Vector3.new(size.X + 3, 3, size.Z + 3), cf * CFrame.new(0, size.Y / 2 + 1.5, 0), Color3.fromRGB(235, 240, 245), Enum.Material.Snow, model, true)
 	part("Terrace", Vector3.new(size.X, 0.6, 10), cf * CFrame.new(0, -size.Y / 2 + 0.3, size.Z / 2 + 5), Color3.fromRGB(110, 84, 60), Enum.Material.WoodPlanks, model, true)
-	part("Door", Vector3.new(6, 9, 0.5), cf * CFrame.new(0, -size.Y / 2 + 4.5, size.Z / 2 + 0.2), Color3.fromRGB(78, 52, 34), Enum.Material.Wood, model, false)
+	local door = part("Door", Vector3.new(6, 9, 0.5), cf * CFrame.new(0, -size.Y / 2 + 4.5, size.Z / 2 + 0.2), Color3.fromRGB(78, 52, 34), Enum.Material.Wood, model, false)
+	door:SetAttribute("PlaceholderBuilding", true) -- pièce de façade : détruite quand le modèle est posé (DecorSwap)
 	for i = 1, def.windows do
 		local x = size.X * (i / (def.windows + 1) - 0.5)
 		if math.abs(x) > 5 then
 			local w = part("Window", Vector3.new(4, 5, 0.4), cf * CFrame.new(x, 2, size.Z / 2 + 0.2), Color3.fromRGB(70, 90, 112), Enum.Material.Glass, model, false)
+			w:SetAttribute("PlaceholderBuilding", true)
 			CollectionService:AddTag(w, "NightWindow")
 		end
 	end

@@ -4,6 +4,7 @@
 -- bornée) puis 15 s plus tard. Si le p10 des fps reste sous 24 pendant 10 s, une limite baisse d'un cran : d'abord une forêt allégée au même
 -- niveau (Ski_DecorSoft : détail et ombres des arbres, presque aucun arbre en moins), puis le décor
 -- (Ski_DecorCap : forêt, porteurs, pylônes, traces, particules), puis seulement la qualité générale (Ski_AutoCap : ombres, post-effets).
+-- Réglage 1 ou 2 et médiane sous 16 images/s : décor 1 et qualité 1 d'un seul coup (PerfBudget.Auto.direct).
 -- Remontée d'un cran après 60 s stables (p10 >= 33), blocage doublé quand une baisse annule une remontée (pas d'oscillation).
 -- Logique pure et testée sous Lune : Shared/PerfKit (tests/perf_client.luau, tests/perf_rendu.luau). Le réglage du joueur (Ski_QualityBase)
 -- reste le maximum ; quand il le change, aucune baisse automatique pendant 60 s.
@@ -102,6 +103,7 @@ RunService.Heartbeat:Connect(function(dt)
 				sinceModel = os.clock() - lastModelAt,
 			})
 		then
+			player:SetAttribute("Ski_PerfReady", true) -- PerfReporter : les rapports commencent après le chargement
 			print(string.format("[AutoQuality] mesure des fps dans %d s (%s, %.0f s)", PerfBudget.Auto.warmupSec, gate.reason, gate.t))
 		end
 		return

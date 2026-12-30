@@ -51,9 +51,10 @@ function GearDress.headgear(parent: Instance, tint: Color3): { Piece }
 	return out
 end
 
-function GearDress.follow(pieces: { Piece }, support: CFrame)
+-- `batch` : Shared/MoveBatch, vidé par l'appelant en fin d'image.
+function GearDress.follow(pieces: { Piece }, support: CFrame, batch: any)
 	for _, p in ipairs(pieces) do
-		p.part.CFrame = support * p.offset
+		batch:push(p.part, support * p.offset)
 	end
 end
 

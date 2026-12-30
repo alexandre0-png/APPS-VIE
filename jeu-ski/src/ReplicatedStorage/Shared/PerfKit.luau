@@ -28,6 +28,11 @@ function PerfKit.beyond(on: boolean, dist: number, limit: number, band: number):
 	return if on then dist > limit - band else dist > limit
 end
 
+-- Élément cosmétique masqué au loin ? `cfg` = { beyond, band, maxQuality } (PerfBudget.Details, RemoteGear) ; jamais au-dessus de maxQuality.
+function PerfKit.hideFar(cfg: any, quality: number, hidden: boolean, dist: number): boolean
+	return quality <= cfg.maxQuality and PerfKit.beyond(hidden, dist, cfg.beyond, cfg.band)
+end
+
 -- Plafonds de la forêt pour une qualité. `soft` : version allégée (ForestSoft, premier cran automatique) si elle existe. `mobile` borne en plus par les plafonds mobiles de WorldLife.Forest ; q4 ne dépasse jamais les valeurs historiques.
 function PerfKit.forestCaps(budget: any, quality: any, mobile: boolean, worldForest: any, soft: boolean?): any
 	local q = PerfKit.clampQuality(quality)
@@ -102,6 +107,18 @@ function PerfKit.percentile(values: { number }, p: number): number?
 	return sorted[idx]
 end
 
+-- Résumé d'une période pour le rapport de performance : moyenne et p10 (nil si aucun échantillon).
+function PerfKit.reportFps(samples: { number }): (number?, number?)
+	if #samples == 0 then
+		return nil, nil
+	end
+	local sum = 0
+	for _, v in ipairs(samples) do
+		sum += v
+	end
+	return sum / #samples, PerfKit.percentile(samples, 0.1)
+end
+
 -- Registre des blocs vivants : totaux d'éléments, de triangles estimés et de LOD0 ; retirer un bloc l'enlève exactement une fois (jamais négatif).
 function PerfKit.newLedger(): any
 	local ledger = { items = 0, tris = 0, lod0 = 0, count = 0, entries = {} :: { [string]: { items: number, tris: number, lod0: number } } }
@@ -155,6 +172,17 @@ function PerfKit.frameShare(cfg: any, dt: number): number
 	return math.clamp(dt * 1000 * cfg.share, cfg.min, cfg.max) / 1000
 end
 
+-- Réglage de temps de la forêt (`key` = fill, build…) à cette qualité de décor : qualités basses plafonnées par ForestTimeLow.
+function PerfKit.forestTime(budget: any, quality: number, key: string): any
+	local cfg = budget.ForestTime[key]
+	local low = budget.ForestTimeLow
+	local max = low[key]
+	if quality > low.maxQuality or not max or max >= cfg.max then
+		return cfg
+	end
+	return { share = cfg.share, min = math.min(cfg.min, max), max = max }
+end
+
 function PerfKit.budgetBegin(b: any)
 	b.t0 = b.clock()
 end
@@ -199,7 +227,7 @@ end
 
 -- Adaptation automatique de la qualité.
 -- État : cap (qualité effective maximale), decor (limite du décor, toujours <= cap), soft (forêt allégée au niveau du joueur), base (son réglage).
--- Échelle de baisse : forêt allégée, décor base → 1, puis qualité base → 1. autoFrame est appelé à chaque image avec dt ; renvoie (événement, cap, decor).
+-- Échelle de baisse : forêt allégée, décor base → 1, puis qualité base → 1 ; appareil très lent réglé sur 1 ou 2 (cfg.direct) : tout d'un coup. autoFrame est appelé à chaque image avec dt ; renvoie (événement, cap, decor).
 function PerfKit.newAuto(cfg: any, base: number): any
 	return {
 		cfg = cfg,
@@ -246,6 +274,19 @@ local function prune(state: any)
 	end
 end
 
+-- Après une baisse : fenêtre remise à zéro, remontée bloquée. Le blocage double quand la baisse annule une remontée (oscillation) ; une première
+-- descente de plusieurs crans garde le blocage de départ.
+local function noteLowered(state: any)
+	state.lastChange = state.t
+	if state.raised then
+		state.hold = math.min(state.hold * 2, state.cfg.holdMaxSec)
+		state.raised = false
+	end
+	state.noRaiseUntil = state.t + state.hold
+	state.samples = {}
+	state.changes += 1
+end
+
 -- Réglage du joueur modifié : jamais au-dessus de sa demande ; s'il monte, la limite automatique est levée (le joueur décide).
 function PerfKit.autoSetBase(state: any, base: number): number
 	local b = PerfKit.clampQuality(base)
@@ -288,6 +329,16 @@ function PerfKit.autoFrame(state: any, dt: number, paused: boolean): (string?, n
 	end
 	-- baisse : p10 sur la fenêtre courte sous le seuil
 	local canLower = state.cap > cfg.minQuality or state.decor > cfg.minQuality
+	local direct = cfg.direct
+	if canLower and direct and state.base <= direct.maxBase and state.t >= state.noLowerUntil and state.t - state.lastChange >= cfg.windowSec then
+		local w, enough = windowFps(state, cfg.windowSec)
+		local median = PerfKit.percentile(w, 0.5)
+		if enough and median and median < direct.medianFps then
+			state.decor, state.cap, state.soft = cfg.minQuality, cfg.minQuality, false
+			noteLowered(state)
+			return "down", state.cap, state.decor
+		end
+	end
 	if canLower and state.t >= state.noLowerUntil and state.t - state.lastChange >= cfg.windowSec then
 		local w, enough = windowFps(state, cfg.windowSec)
 		local p10 = PerfKit.percentile(w, 0.1)
@@ -300,15 +351,7 @@ function PerfKit.autoFrame(state: any, dt: number, paused: boolean): (string?, n
 			else
 				state.cap -= 1
 			end
-			state.lastChange = state.t
-			-- blocage doublé quand la baisse annule une remontée (oscillation) ; une première descente de plusieurs crans garde le blocage de départ
-			if state.raised then
-				state.hold = math.min(state.hold * 2, cfg.holdMaxSec)
-				state.raised = false
-			end
-			state.noRaiseUntil = state.t + state.hold
-			state.samples = {}
-			state.changes += 1
+			noteLowered(state)
 			return "down", state.cap, state.decor
 		end
 	end
@@ -453,20 +496,28 @@ function PerfKit.formatTrialSummary(results: { Trial }): string
 	return "[PerfSys] essais, du plus coûteux au moins coûteux : " .. (if #out > 0 then table.concat(out, " ; ") else "aucun")
 end
 
+-- Attribut local d'un modèle dont les détails sont masqués (World/DetailClient).
+PerfKit.HIDDEN = "DetailsHidden"
+
+-- La pièce est-elle dessinée ? (un repère masqué ou un détail masqué localement ne coûte rien au rendu)
+function PerfKit.drawn(part: any): boolean
+	return part.Transparency < 1 and part.LocalTransparencyModifier < 1
+end
+
 -- Triangles estimés sous `inst` (lui compris) : un modèle connu compte une fois par la table PerfBudget.Tris (LOD compris), un maillage isolé
--- la valeur par défaut, une pièce simple 12 (pavé). `tick` (facultatif) est appelé à chaque instance visitée (parcours étalé).
+-- la valeur par défaut, une pièce simple 12 (pavé). Ce qui est masqué (Transparency ou LocalTransparencyModifier à 1, détails d'un bâtiment masqués
+-- par World/DetailClient) n'est pas dessiné et ne compte pas. `tick` (facultatif) est appelé à chaque instance visitée (parcours étalé).
 function PerfKit.treeTris(budget: any, inst: any, tick: (() -> ())?): number
 	if tick then
 		tick()
 	end
 	if inst:IsA("Model") and budget.Tris[inst.Name] then
-		return budget.Tris[inst.Name]
+		local all = budget.Tris[inst.Name]
+		return if inst:GetAttribute(PerfKit.HIDDEN) then all - (budget.DetailTris[inst.Name] or all) else all
 	end
 	local n = 0
-	if inst:IsA("MeshPart") then
-		n = PerfKit.trisOf(budget, inst.Name)
-	elseif inst:IsA("BasePart") and not inst:IsA("Terrain") and inst.Transparency < 1 then
-		n = budget.DefaultTris.part -- un repère masqué (Transparency = 1) n'est pas dessiné
+	if inst:IsA("BasePart") and not inst:IsA("Terrain") and PerfKit.drawn(inst) then
+		n = if inst:IsA("MeshPart") then PerfKit.trisOf(budget, inst.Name) else budget.DefaultTris.part
 	end
 	for _, c in ipairs(inst:GetChildren()) do
 		n += PerfKit.treeTris(budget, c, tick)

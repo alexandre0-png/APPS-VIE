@@ -13,6 +13,8 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local AmbientKit = require(Shared:WaitForChild("AmbientKit")) :: any
 local Probe = require(Shared:WaitForChild("PerfProbe")) :: any
 local NpcSkierKit = require(Shared:WaitForChild("NpcSkierKit")) :: any
+local MoveBatch = require(Shared:WaitForChild("MoveBatch")) :: any
+local PerfBudget = require(Config:WaitForChild("PerfBudget")) :: any
 local GearDress = require(Shared:WaitForChild("GearDress")) :: any
 local TrackKit = require(Shared:WaitForChild("TrackKit")) :: any
 local TrackPrep = require(Shared:WaitForChild("TrackPrep")) :: any
@@ -47,7 +49,7 @@ folder.Name = "NpcSkiersLocal"
 folder:SetAttribute("Planned", #defs) -- lu par World/WorldAuditClient (définitions planifiées)
 folder.Parent = Workspace
 
-type Skier = { def: any, model: Model, parts: { BasePart }, trails: { Trail }, skis: { BasePart }, doll: any?, head: any, gear: { any } }
+type Skier = { def: any, model: Model, parts: { BasePart }, trails: { Trail }, skis: { BasePart }, doll: any?, head: any, gear: { any }, fade: number }
 local alive: { [string]: Skier } = {}
 local currentSet: { [string]: boolean } = {}
 
@@ -125,26 +127,26 @@ local function build(def: any, withTrails: boolean, rigged: boolean): Skier
 	model.Parent = folder
 	local parts: { BasePart } = {}
 	for _, d in ipairs(model:GetChildren()) do
-		if d:IsA("BasePart") then
+		-- un pavé de ski remplacé par son modèle reste invisible : il n'entre pas dans le fondu
+		if d:IsA("BasePart") and not ((d == skiL and gear[1] and #gear[1] > 0) or (d == skiR and gear[2] and #gear[2] > 0)) then
 			table.insert(parts, d)
 		end
 	end
-	return { def = def, model = model, parts = parts, trails = trails, skis = { skiL, skiR }, doll = doll, head = head, gear = gear }
+	return { def = def, model = model, parts = parts, trails = trails, skis = { skiL, skiR }, doll = doll, head = head, gear = gear, fade = -1 }
 end
 
 local function setFade(sk: Skier, fade: number)
-	local tr = 1 - fade
-	for _, p in ipairs(sk.parts) do
-		p.Transparency = tr
+	if fade == sk.fade then
+		return -- écrit seulement pendant le fondu d'apparition ou de disparition
 	end
-	for i, ski in ipairs(sk.skis) do
-		if sk.gear[i] and #sk.gear[i] > 0 then
-			ski.Transparency = 1
-		end
+	sk.fade = fade
+	for _, p in ipairs(sk.parts) do
+		p.Transparency = 1 - fade
 	end
 end
 
-local function place(sk: Skier, st: any, dt: number)
+local batch = MoveBatch.new() -- toutes les pièces de tous les figurants : un seul BulkMoveTo par image
+local function place(sk: Skier, st: any, dt: number, poseEvery: number)
 	local tp = prep(sk.def.trackId)
 	local w = TrackKit.worldPoint(tp, st.s, st.lateral)
 	local ahead = TrackKit.worldPoint(tp, st.s + 3, st.lateral)
@@ -160,21 +162,21 @@ local function place(sk: Skier, st: any, dt: number)
 		-- virage doux : braquage lent propre à chaque figurant (cosmétique)
 		sk.doll.ctl:setParam("lean", math.sin(os.clock() * 0.45 + sk.def.colorIndex * 1.7) * 0.6)
 		-- semelles à 3 studs sous la HumanoidRootPart ; skis de 0,2 d'épaisseur
-		sk.doll:update(dt, base * CFrame.new(0, 3.2, 0))
+		sk.doll:update(dt, base * CFrame.new(0, 3.2, 0), batch, poseEvery)
 	else
 		local body, head, hat = sk.parts[1], sk.parts[2], sk.parts[3]
 		local lean = CFrame.Angles(math.rad(-12), 0, 0)
-		body.CFrame = base * CFrame.new(0, 2.1, 0) * lean
-		head.CFrame = base * CFrame.new(0, 3.9, -0.2)
-		hat.CFrame = base * CFrame.new(0, 4.5, -0.2)
+		batch:push(body, base * CFrame.new(0, 2.1, 0) * lean)
+		batch:push(head, base * CFrame.new(0, 3.9, -0.2))
+		batch:push(hat, base * CFrame.new(0, 4.5, -0.2))
 	end
-	sk.skis[1].CFrame = base * CFrame.new(-0.55, 0.1, 0)
-	sk.skis[2].CFrame = base * CFrame.new(0.55, 0.1, 0)
-	for i, pieces in ipairs(sk.gear) do
-		GearDress.follow(pieces, sk.skis[i].CFrame)
+	for i, ski in ipairs(sk.skis) do
+		local at = base * CFrame.new(if i == 1 then -0.55 else 0.55, 0.1, 0)
+		batch:push(ski, at)
+		GearDress.follow(sk.gear[i] or {}, at, batch)
 	end
 	if sk.head then
-		GearDress.follow(sk.head, sk.doll.parts[GearDress.HEAD].CFrame)
+		GearDress.follow(sk.head, sk.doll.cframes[GearDress.HEAD], batch)
 	end
 end
 
@@ -240,10 +242,11 @@ local function step(dt: number)
 		acc = 0
 		refresh(cam.CFrame.Position, t, effectScale())
 	end
+	local poseEvery = PerfBudget.DollPoseEvery[qualityIndex()]
 	for id, sk in pairs(alive) do
 		local st = NpcSkierKit.state(sk.def, trackDefs[sk.def.trackId].length, cfg, t)
 		if st.active then
-			place(sk, st, dt)
+			place(sk, st, dt, poseEvery)
 			setFade(sk, st.fade)
 		else
 			sk.model:Destroy() -- fin de descente : le figurant disparaît (réapparaît au départ à son prochain cycle)
@@ -251,6 +254,7 @@ local function step(dt: number)
 			currentSet[id] = nil
 		end
 	end
+	batch:flush(Workspace)
 end
 RunService.Heartbeat:Connect(function(dt)
 	local t0 = Probe.start()

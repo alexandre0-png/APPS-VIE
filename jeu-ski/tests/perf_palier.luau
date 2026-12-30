@@ -109,4 +109,50 @@ H.test("échelle : le réglage 1 n'a pas de palier, la remontée repasse par lui
 	H.eq(drive(again, 80, 60), "3")
 end)
 
+H.test("appareil très lent réglé sur 1 ou 2 : décor 1 et qualité 1 d'un seul coup ; réglages 3 et 4 : mêmes crans qu'avant", function()
+	local A = PerfBudget.Auto
+	H.ok(A.direct.maxBase == 2 and A.direct.medianFps == 16)
+	local function drive(state, seconds: number, fps: number): string
+		local log = {}
+		for _ = 1, seconds * fps do
+			local ev, cap, decor = PerfKit.autoFrame(state, 1 / fps, false)
+			if ev then
+				table.insert(log, ev .. cap .. decor .. (if state.soft then "a" else ""))
+			end
+		end
+		return table.concat(log, " ")
+	end
+	local two = PerfKit.newAuto(A, 2)
+	H.eq(drive(two, 16, 12), "down11", "un seul cran, 1 s après la mise en route")
+	H.eq(drive(two, 60, 12), "", "plus rien à baisser")
+	H.eq(two.changes, 1)
+	-- la fenêtre de 10 s est exigée en entier : pas de décision avant la fin des 15 s de mise en route
+	H.eq(drive(PerfKit.newAuto(A, 2), 14, 12), "")
+	-- lent mais pas très lent (18 i/s) : les crans un par un
+	H.eq(drive(PerfKit.newAuto(A, 2), 16, 18), "down22a")
+	-- médiane correcte avec des à-coups (p10 bas) : pas de saut direct
+	local jerky = PerfKit.newAuto(A, 2)
+	local first = nil
+	for i = 1, 4000 do
+		local ev, cap, decor = PerfKit.autoFrame(jerky, if (i // 30) % 4 == 0 then 1 / 10 else 1 / 40, false)
+		if ev and not first then
+			first = ev .. cap .. decor
+		end
+	end
+	H.eq(first, "down22")
+	for base = 3, 4 do
+		H.eq(drive(PerfKit.newAuto(A, base), 16, 8), "down" .. base .. base .. "a", "réglage " .. base .. " : premier cran inchangé")
+	end
+	-- remontée cran par cran depuis le plancher, et blocage doublé si elle échoue (pas d'oscillation)
+	H.eq(drive(two, 200, 60), "up21 up22a up22")
+	-- chute en pleine partie : la fenêtre contient encore de bonnes images, un cran d'abord, le reste d'un coup 10 s plus tard
+	H.eq(drive(two, 24, 12), "down22a down11")
+	H.eq(two.hold, A.holdStartSec * 2)
+	-- le joueur vient de choisir : 60 s sans baisse
+	local chosen = PerfKit.newAuto(A, 3)
+	PerfKit.autoSetBase(chosen, 2)
+	H.eq(drive(chosen, 58, 10), "")
+	H.eq(drive(chosen, 4, 10), "down11")
+end)
+
 H.finish("perf_palier")

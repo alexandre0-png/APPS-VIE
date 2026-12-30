@@ -383,7 +383,7 @@ local function buildChunk(c: Chunk, camPos: Vector3)
 	building = true
 	-- premier remplissage ou bloc sous les pieds du joueur : budget plus large (rien d'autre à montrer), sinon la part normale
 	local hurry = not filled or (c.folder == nil and edgeDist(c.cx, c.cz, camPos) <= caps.lod1)
-	budget.limit = PerfKit.frameShare(if hurry then PerfBudget.ForestTime.fill else PerfBudget.ForestTime.build, frameDt)
+	budget.limit = PerfKit.frameShare(PerfKit.forestTime(PerfBudget, currentQuality(), if hurry then "fill" else "build"), frameDt)
 	task.spawn(function()
 		local folder: Folder? = nil
 		local ok, err = pcall(function()

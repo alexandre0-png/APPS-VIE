@@ -133,6 +133,12 @@ local function retireLight(p: BasePart, lit: boolean)
 	end
 end
 
+-- Pièce de façade du repère (porte, fenêtre, enseigne : attribut PlaceholderBuilding) devenue inutile : invisible, sans collision, sans enfant
+-- (la cheminée garde sa fumée, une lampe sa lumière) et sans tag. Corps et toit, solides, restent.
+local function spent(p: BasePart, keep: Instance?): boolean
+	return p ~= keep and p:GetAttribute("PlaceholderBuilding") == true and p.Transparency >= 1 and not p.CanCollide and #p:GetChildren() == 0 and #CollectionService:GetTags(p) == 0
+end
+
 function DecorSwap.swap(placeholder: Instance, modelName: string): boolean
 	local lit = false -- le modèle a sa propre lumière
 	local variants = DecorFit.WALLS[modelName]
@@ -186,6 +192,10 @@ function DecorSwap.swap(placeholder: Instance, modelName: string): boolean
 				end
 				if d:IsA("MeshPart") and d.DoubleSided then
 					d.DoubleSided = false
+				end
+				-- détails que le client peut masquer au loin en qualité basse (World/DetailClient) ; jamais une pièce solide ou interactive
+				if DecorFit.isDetail(modelName, d.Name, sz.X, sz.Y, sz.Z) and not d.CanCollide and d:FindFirstChildWhichIsA("ProximityPrompt", true) == nil then
+					CollectionService:AddTag(d, DecorFit.DETAIL_TAG)
 				end
 			end
 		end
@@ -249,13 +259,18 @@ function DecorSwap.swap(placeholder: Instance, modelName: string): boolean
 			end
 		end
 	end
-	-- Autres repères : ils disparaissent visuellement mais restent en place (collisions, logique et repli éventuel inchangés).
+	-- Autres repères : ils disparaissent visuellement mais restent en place (collisions, logique) ; seules leurs pièces de façade, qui ne servent plus
+	-- à rien, sont détruites. Le modèle est déjà posé : le repli n'est plus nécessaire.
 	local hidden = placeholder:GetDescendants()
 	table.insert(hidden, placeholder) -- le repère lui-même et ses pièces enfants (abri de gare, détails)
+	local body = if placeholder:IsA("Model") then placeholder.PrimaryPart else nil
 	for _, p in ipairs(hidden) do
 		if p:IsA("BasePart") then
 			p.Transparency = 1
 			retireLight(p, lit)
+			if p ~= placeholder and spent(p, body) then
+				p:Destroy()
+			end
 		end
 	end
 	return true
@@ -268,7 +283,7 @@ function DecorSwap.swapAll(root: Instance): number
 	for _, inst in ipairs(CollectionService:GetTagged("DecorPlaceholder")) do
 		if (inst == root or root:IsAncestorOf(inst)) and not inst:GetAttribute("Swapped") then
 			local name = inst:GetAttribute("ModelName")
-			-- pylônes : modèle posé côté client (LOD selon la distance), le repère reste seul sur le serveur
+			-- pylônes et sapins plantés : modèle posé côté client (LOD selon la distance), le repère reste seul sur le serveur
 			if type(name) == "string" and not DecorFit.clientSwapped(name) and DecorSwap.swap(inst, name) then
 				n += 1
 			end

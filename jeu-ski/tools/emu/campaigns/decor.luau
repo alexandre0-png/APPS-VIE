@@ -77,7 +77,7 @@ return {
 			for _, inst in ctx.server.services.CollectionService:GetTagged("DecorPlaceholder") do
 				if inst:GetAttribute("Swapped") then
 					swapped += 1
-				elseif string.sub(inst:GetAttribute("ModelName") or "", 1, 6) ~= "Pylon_" then
+				elseif string.sub(inst:GetAttribute("ModelName") or "", 1, 6) ~= "Pylon_" and string.sub(inst:GetAttribute("ModelName") or "", 1, 5) ~= "Tree_" then -- posés par le client
 					kept[inst:GetAttribute("ModelName") or "?"] = (kept[inst:GetAttribute("ModelName") or "?"] or 0) + 1
 				end
 			end

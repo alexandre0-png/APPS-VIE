@@ -192,7 +192,7 @@ Constats de l'audit du 2026-12-28, comptés sur les plans du jeu et les FBX livr
 - **Terrain** : `--!native` et `--!optimize 2` sur `TerrainPlan`, `TerrainWriter`, `WorldField` ; `Enum.Material` écrits directement, sans seconde passe sur les voxels.
 
 ### Adaptation automatique (remplace les règles du 2026-12-18)
-- La mesure commence quand le terrain est prêt, l'écran de chargement fermé, tous les modèles traités (attribut `Loaded` de `ReplicatedStorage.DecorModels`) et 2 s sans nouveau modèle, ou au bout de 150 s ; puis 15 s de plus. Avant : 15 s après le lancement, donc en plein chargement.
+- La mesure commence quand le terrain est prêt, l'écran de chargement fermé, tous les modèles traités (attribut `Loaded` de `ReplicatedStorage.DecorModels`) et 2 s sans nouveau modèle, ou au bout de 200 s (`PerfBudget.Auto.gate.maxWaitSec`) ; puis 15 s de plus. Avant : 15 s après le lancement, donc en plein chargement.
 - Ordre des baisses (depuis le palier du 2026-12-29) : forêt allégée au même niveau (`Ski_DecorSoft`, `PerfBudget.ForestSoft`), puis décor (`Ski_DecorCap` : forêt, porteurs, pylônes, traces, canons) cran par cran jusqu'à 1, puis seulement la qualité générale (`Ski_AutoCap` : ombres du soleil, post-effets). Réglage 3 : 3/3, 3/3 allégé, 3/2, 3/1, 2/1, 1/1. La remontée repasse par le palier.
 - Remontée à p10 ≥ 33 (avant 40), qualité générale d'abord. Le blocage (60 s) double quand une baisse annule une remontée.
 - Le joueur change son réglage : limites levées ou abaissées tout de suite, puis aucune baisse automatique pendant 60 s.
@@ -245,3 +245,35 @@ Tree_Spruce_C 2044 → 2036 / 432 → 226, Bosquet_A 5816 → 4764, _B 7162 → 
 
 Ce que ces chiffres ne disent pas : les cartes coûtent en pixels (transparence superposée), pas en triangles. Limites posées : intérieur opaque qui masque
 l'arrière de l'arbre, une seule pièce transparente par arbre, un seul atlas 1024² pour toutes les espèces. À mesurer sur mobile avec `PerfDebug` (essai `forest`).
+
+## Téléphone moyen à 30 images/s (2026-12-30) — CALCULÉ, NON MESURÉ
+
+Objectif : alléger les qualités de décor 1 et 2 sans toucher à l'aspect des qualités 3 et 4. `lune run tools/perf_village_estimate.luau` (plans du jeu, triangles des FBX, rayon de 1 024 studs). « Décor fixe » = bâtiments, mobilier, sapins plantés du village et gares de remontées ; terrain, pylônes, porteurs, personnages et piquets ne sont pas dans ce compte.
+
+| Position | Qualité | Décor fixe, triangles | Décor fixe, pièces | dont sapins plantés | Forêt (inchangée) | Total |
+|---|---|---|---|---|---|---|
+| Village (place) | 1 | 216 270 → 129 967 (−40 %) | 1 463 → 1 050 | 40 065 → 8 094 | 4 218 | 220 488 → 134 185 (−39 %) |
+| Village (place) | 2 | 216 270 → 133 937 (−38 %) | 1 463 → 1 052 | 40 065 → 12 064 | 48 820 | 265 090 → 182 757 (−31 %) |
+| Village (place) | 3 et 4 | 216 270, inchangé | 1 463, inchangé | 40 065 | 188 222 / 337 360 | inchangé |
+| Mi-pente | 1 | 220 006 → 108 819 (−51 %) | 1 502 → 882 | 40 065 → 3 054 | 18 706 | 238 712 → 127 525 (−47 %) |
+| Mi-pente | 2 | 220 006 → 108 819 (−51 %) | 1 502 → 882 | 40 065 → 3 054 | 60 726 | 280 732 → 169 545 (−40 %) |
+| Mi-pente | 3 et 4 | 220 006, inchangé | 1 502, inchangé | 40 065 | 176 850 / 400 948 | inchangé |
+
+### Règles
+- **Sapins plantés** (`World/PlantingVisuals`, `PerfBudget.Plantings`) : le serveur ne garde que le tronc (collision) ; le client pose le modèle. Qualités 1 et 2 : `_LOD1` / `_LOD2` aux seuils de `PerfBudget.Forest` (`ForestSoft` si la forêt est allégée), sans ombre. Qualités 3 et 4 : modèle complet à toute distance. Branches en `RenderFidelity = Precise`, comme la forêt.
+- **Détails et mobilier** (tag `DecorDetail` posé par `DecorSwap`, règle `DecorFit.isDetail`, `World/DetailClient`) : masqués par `LocalTransparencyModifier` au-delà de 120 studs du BORD du bâtiment, retour à 100, 2 fois par seconde. Façades et gares : pièces déjà sans ombre (menuiseries, volets, bouts de rondins, skis exposés…). Mobilier entier : bancs, bûches, bonshommes, râteliers, bannières. Jamais : vitrages, lueurs, neige, lampadaires, fontaine, dameuse, filets, panneaux, pièce solide ou interactive.
+- **Équipement des autres joueurs** (`World/RemoteGearClient`) : masque, sac, bâtons, tour de cou, fixations masqués au-delà de 90 studs. Corps, casque, bottes, skis ou planche toujours affichés. 3 676 triangles par joueur en tenue complète (436 + 680 + 2 × 632 + 504 + 2 × 396). Joueur local jamais touché.
+- **Appareil très lent** (`PerfBudget.Auto.direct`) : réglage du joueur à 1 ou 2 et médiane sous 16 images/s sur 10 s → décor 1 et qualité 1 d'un coup (avant : 3 crans, 30 s). Si la chute arrive en pleine partie, un cran ordinaire peut passer avant, le reste suit 10 s plus tard. Réglages 3 et 4 : crans inchangés.
+- **Temps de forêt** (`PerfBudget.ForestTimeLow`) : construction 4 ms par image au plus (8), premier remplissage 10 ms (20). Descente à 100 studs/s simulée (`tools/lib/forest_descent.luau`, coût réel du plan chronométré sous Lune, appareil supposé 3 fois plus lent) : à 30 images/s le bloc d'arbres manquant le plus proche reste à 110 studs ou plus en qualité 1, 215 ou plus en qualité 2, contre 115 et 230 avant. **Limite** : à 15 images/s en qualité 1 sur la noire du Couloir, un bloc peut arriver sous les skis du joueur (60 à 80 studs avant) ; les arbres n'ont pas de collision, rien ne change au jeu.
+- **Figurants** : toutes les pièces de tous les skieurs (et de tous les piétons) dans un seul `BulkMoveTo` par image ; `Transparency` écrite seulement pendant un fondu ; pose des poupées une image sur deux en qualité 1 et 2, la position avançant à chaque image.
+- **Textes** : interface de bataille et de descente réécrites 10 fois par seconde et seulement si la valeur change ; flèche de dégâts, chiffres de dégâts et boussole à chaque image. Chrono de descente et compteur de départ : à chaque image en qualité 3 et 4, 10 fois par seconde en qualité 1 et 2. Panneaux de course non dessinés au-delà de 260 studs (toutes qualités).
+- **Pièces de façade procédurales** (portes, fenêtres, enseignes) : détruites côté serveur après la pose réussie du modèle, 182 pièces (177 au village, 5 au refuge) invisibles en moins à répliquer. Corps, toit, cheminée (fumée) et pavés d'arène restent.
+
+### Rapport de performance en ligne
+`PerfReporter` envoie toutes les 30 s, une fois le chargement fini : fps moyen, p10, ping, mémoire, `Ski_Quality`, `Ski_DecorCap`, tactile oui/non. Aucun identifiant ni donnée personnelle ; bornes strictes dans `Remotes/Definitions`. La console serveur imprime une ligne par minute, groupée par tactile × qualité :
+`[Perf] clients | tactile q2 : fps 27, p10 19 (pire 12), 1100 Mo, décor 1 (n=40) | pc q3 : …`
+`[PerfSys]` ne compte plus les pièces masquées (ni pièces, ni triangles) et a une ligne `plantings`.
+
+### Vérifié / non vérifié
+- Exécuté : `tests/perf_mobile.luau`, `tests/perf_palier.luau`, campagne `mobile` de l'émulateur (vrais scripts, téléphone simulé et second joueur).
+- Non mesuré : images par seconde, mémoire et aspect sur un téléphone. À relever : ligne `[Perf] clients`, groupes `tactile q1` et `tactile q2`, `p10` ≥ 25 visé.

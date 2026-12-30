@@ -199,10 +199,43 @@ function DecorFit.castsShadow(partName: string, x: number, y: number, z: number)
 	return second >= DecorFit.SHADOW_MIN_SECOND or SHADOW_KEEP[key] == true
 end
 
+-- ===== Détails masquables au loin =====
+-- Étiquetés DETAIL_TAG par DecorSwap, masqués par StarterPlayerScripts/World/DetailClient en qualité basse. Façades et gares : les pièces déjà
+-- refusées par `castsShadow` (menuiseries, volets, bouts de rondins…), sauf vitrages, lueurs et neige qui font la silhouette et la nuit.
+-- Mobilier : le modèle entier. Jamais : lampadaires, fontaine, dameuse, filets, panneaux (repères de circulation ou objets solides).
+DecorFit.DETAIL_TAG = "DecorDetail"
+DecorFit.FURNITURE = { Banc = true, Buches = true, BonhommeNeige = true, RatelierSkis = true, Banniere = true } :: { [string]: boolean }
+local DETAIL_BUILDINGS = { "Hotel_", "Restaurant_", "Ecole_", "Mazot_", "Chalet_", "Shop_", "Office_", "Lodge_", "Refuge_", "Boutique_", "Garderie", "Remisage_", "Salon_", "Gare_", "Gondola_Station" }
+local DETAIL_KEEP = { "Fenetres", "Vitre", "Lanterneau", "Lueur", "Neige" } -- préfixes de clé
+
+function DecorFit.isDetail(modelName: string, partName: string, x: number, y: number, z: number): boolean
+	if DecorFit.FURNITURE[modelName] then
+		return true
+	end
+	local building = false
+	for _, prefix in ipairs(DETAIL_BUILDINGS) do
+		building = building or string.sub(modelName, 1, #prefix) == prefix
+	end
+	if not building or DecorFit.castsShadow(partName, x, y, z) then
+		return false
+	end
+	for _, prefix in ipairs(DETAIL_KEEP) do
+		if string.sub(partName, 1, #prefix) == prefix then
+			return false
+		end
+	end
+	return true
+end
+
 -- ===== Modèles à niveau de détail choisi par le client =====
--- Pylônes : posés LOCALEMENT par StarterPlayerScripts/Lifts/PylonVisuals (LOD0 de près, _LOD1 au loin). Le serveur garde le seul repère.
+-- Le serveur garde le seul repère ; le modèle est posé LOCALEMENT. Pylônes : Lifts/PylonVisuals (LOD0 de près, _LOD1 au loin). Sapins plantés du
+-- village : World/PlantingVisuals (seuls arbres posés sur un repère ; la forêt n'en a pas).
+function DecorFit.isPlanting(modelName: string): boolean
+	return string.sub(modelName, 1, 5) == "Tree_"
+end
+
 function DecorFit.clientSwapped(modelName: string): boolean
-	return string.sub(modelName, 1, 11) == "Pylon_Lift_"
+	return string.sub(modelName, 1, 11) == "Pylon_Lift_" or DecorFit.isPlanting(modelName)
 end
 
 return DecorFit

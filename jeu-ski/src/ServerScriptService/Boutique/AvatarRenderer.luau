@@ -19,7 +19,7 @@ local EquipmentModels = require(script.Parent.Parent.Glisse.EquipmentModels)
 
 local AvatarRenderer = {}
 
-local FOLDER = "BoutiqueLook"
+local FOLDER = AvatarLook.FolderName
 local ORIG = "BoutiqueOrigColor"
 local SIG = "BoutiqueLookSig" -- signature du dernier rendu complet (posée seulement si toutes les pièces ont pu être ancrées)
 

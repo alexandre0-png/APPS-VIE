@@ -8,6 +8,7 @@ local TweenService = game:GetService("TweenService")
 
 local Hud = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UI"):WaitForChild("Hud"))
 local UI = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("UI"))
+local PerfBudget = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("PerfBudget"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 local W = require(script.Parent:WaitForChild("Widgets"))
 
@@ -213,8 +214,12 @@ function HudView.build(ctx, hud, env)
 		externalAt = env.now()
 	end
 
-	-- Mise à jour par image : ne réécrit un texte que s'il change.
-	local function refresh()
+	local function refreshTimer()
+		setText(timerLabel, "timer", Hud.formatTime(UI.Hud, Hud.elapsed(hud, env.now())))
+	end
+
+	-- Textes et cartes, PerfBudget.Hud.textHz fois par seconde : ne réécrit un texte que s'il change.
+	local function refreshTexts()
 		local now = env.now()
 		local visible = Hud.visible(hud)
 		tl.Visible = visible.discipline == true or visible.timer == true or visible.rank == true
@@ -235,7 +240,7 @@ function HudView.build(ctx, hud, env)
 			setText(speedValue, "speed", string.format("%d", Hud.speedValue(hud)))
 		end
 		setText(disciplineLabel, "disc", ctx.t("ui.hud.discipline_" .. hud.discipline .. ".label"))
-		setText(timerLabel, "timer", Hud.formatTime(UI.Hud, Hud.elapsed(hud, now)))
+		refreshTimer()
 		if hud.rank then
 			setText(rankLabel, "rank", ctx.t("ui.hud.rank.label") .. "  " .. Hud.formatRank(hud.rank))
 		end
@@ -253,7 +258,20 @@ function HudView.build(ctx, hud, env)
 			popGain(gain)
 		end
 		lastScore = hud.score
-		-- boussole : angle de la cible par rapport au regard de la caméra
+		setText(scoreTitle, "sct", ctx.t("ui.hud.score.label"))
+		setText(scoreValue, "scv", ctx.number(hud.score))
+		setText(comboValue, "cbv", ctx.t("ui.hud.combo.label") .. " " .. Hud.formatCombo(hud.combo))
+		if hud.combo ~= lastCombo then
+			if hud.combo > lastCombo and not ctx.reduceMotion() then
+				comboScale.Scale = 1.25
+				TweenService:Create(comboScale, TweenInfo.new(UI.Anim.Normal), { Scale = 1 }):Play()
+			end
+			lastCombo = hud.combo
+		end
+	end
+
+	-- Boussole, à chaque image : angle de la cible par rapport au regard de la caméra. `texts` : réécrire aussi la distance.
+	local function refreshCompass(texts: boolean)
 		local showCompass = false
 		local target, isGuide = Hud.compassTarget(hud)
 		if target then
@@ -273,21 +291,25 @@ function HudView.build(ctx, hud, env)
 		if showCompass then
 			guideLabel.Visible = isGuide
 			compass.Position = if isGuide then UDim2.new(0.5, 0, 0, guideTop) else compassHome
-			if isGuide then
+			if isGuide and texts then
 				local meters = Hud.checkpointMeters(UI.Hud, target)
 				setText(guideLabel, "guide", ctx.t("ui.guide.distance.label", { name = ctx.t(env.guideNameKey), m = meters or 0 }))
 			end
 		end
-		setText(scoreTitle, "sct", ctx.t("ui.hud.score.label"))
-		setText(scoreValue, "scv", ctx.number(hud.score))
-		setText(comboValue, "cbv", ctx.t("ui.hud.combo.label") .. " " .. Hud.formatCombo(hud.combo))
-		if hud.combo ~= lastCombo then
-			if hud.combo > lastCombo and not ctx.reduceMotion() then
-				comboScale.Scale = 1.25
-				TweenService:Create(comboScale, TweenInfo.new(UI.Anim.Normal), { Scale = 1 }):Play()
-			end
-			lastCombo = hud.combo
+	end
+
+	local PERIOD = 1 / PerfBudget.Hud.textHz
+	local acc = 0
+	local function refresh(dt: number)
+		acc += dt
+		local texts = acc >= PERIOD
+		if texts then
+			acc = math.min(acc - PERIOD, PERIOD)
+			refreshTexts()
+		elseif timerLabel.Visible and (Players.LocalPlayer:GetAttribute("Ski_Quality") or 3) >= PerfBudget.Hud.chronoFrameFrom then
+			refreshTimer() -- centièmes fluides en qualité haute
 		end
+		refreshCompass(texts)
 	end
 
 	local conn = RunService.RenderStepped:Connect(refresh)
@@ -298,7 +320,7 @@ function HudView.build(ctx, hud, env)
 	function view.setVisible(v: boolean)
 		gui.Enabled = v
 	end
-	refresh()
+	refresh(PERIOD)
 	return view
 end
 

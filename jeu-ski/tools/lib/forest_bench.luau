@@ -30,6 +30,7 @@ local Tracks = {
 }
 local env = ForestWorld.env({ TrackKit = TrackKit, VillageKit = VillageKit, WorldField = WorldField, LiftLogic = LiftLogic, Tracks = Tracks, Lifts = Lifts, Village = Village, World = World }, false)
 
+M.env = env
 M.spots = { { "village", 3200, 3600 }, { "mi-pente", 2700, 3345 }, { "gare Mélèzes", 3320, 1900 }, { "Prairie", 3000, 2400 }, { "haut", 3500, 1200 }, { "piste", 2860, 1400 } }
 
 function M.itemsAround(cx: number, cz: number, radius: number)

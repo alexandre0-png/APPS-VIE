@@ -15,6 +15,7 @@ local Config = ReplicatedStorage:WaitForChild("Config")
 local Competitions = require(Config.Competitions)
 local Locale = require(Config.Locale)
 local LocaleUI = require(Config.LocaleUI)
+local PerfBudget = require(Config.PerfBudget)
 local Remotes = require(ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Client"))
 local Names = Remotes.Names
 local BattleHudModel = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UI"):WaitForChild("BattleHudModel"))
@@ -592,46 +593,49 @@ local function zonesText(zones: any): string
 	return table.concat(parts, "  ·  ")
 end
 
-local lastFeedRevision = -1
-RunService.RenderStepped:Connect(function()
-	local now = serverNow()
-	model:expire(now)
-	gui.Enabled = model.inMatch
-	if not model.inMatch then
-		return
+-- Écrit une propriété seulement si elle change (`shown` : dernière valeur écrite par objet et propriété).
+local shown: { [Instance]: { [string]: any } } = {}
+local function put(inst: any, prop: string, value: any)
+	local seen = shown[inst]
+	if not seen then
+		seen = {}
+		shown[inst] = seen
 	end
-	local s = model.status
-	if not s then
-		return
+	if seen[prop] ~= value then
+		seen[prop] = value
+		inst[prop] = value
 	end
+end
 
+-- Textes et jauge de vie : PerfBudget.Hud.textHz fois par seconde.
+local function refreshTexts(s: any, now: number)
 	-- vie / munitions / protection
 	local frac = model:healthFraction()
-	healthFill.Size = UDim2.fromScale(frac, 1)
-	healthFill.BackgroundColor3 = if frac < hudCfg.LowHealthFraction then DANGER else ACCENT
-	ammoLabel.Text = t("ui.battle.hud.ammo.label", { n = math.floor(s.ammo), max = s.maxAmmo })
-	protectedLabel.Text = if s.protectedUntil and s.protectedUntil > now then t("ui.battle.hud.protected.label") else ""
+	put(healthFill, "Size", UDim2.fromScale(frac, 1))
+	put(healthFill, "BackgroundColor3", if frac < hudCfg.LowHealthFraction then DANGER else ACCENT)
+	put(ammoLabel, "Text", t("ui.battle.hud.ammo.label", { n = math.floor(s.ammo), max = s.maxAmmo }))
+	put(protectedLabel, "Text", if s.protectedUntil and s.protectedUntil > now then t("ui.battle.hud.protected.label") else "")
 
 	-- score, manche, chrono
 	local teams = model:teamView()
 	if teams then
-		scoreLabel.Text = hudCfg.Teams[1].symbol
-			.. " "
-			.. t("ui.battle.hud.teams.hint", { blue = teams.scores[1], red = teams.scores[2], limit = teams.limit or "–" })
-			.. " "
-			.. hudCfg.Teams[2].symbol
-		teamLabel.Text = t("ui.battle.hud.your_team.label", { team = factionName(teams.team) })
-		teamLabel.TextColor3 = if hudCfg.Teams[teams.team] then teamColor(teams.team) else WHITE
+		put(
+			scoreLabel,
+			"Text",
+			hudCfg.Teams[1].symbol .. " " .. t("ui.battle.hud.teams.hint", { blue = teams.scores[1], red = teams.scores[2], limit = teams.limit or "–" }) .. " " .. hudCfg.Teams[2].symbol
+		)
+		put(teamLabel, "Text", t("ui.battle.hud.your_team.label", { team = factionName(teams.team) }))
+		put(teamLabel, "TextColor3", if hudCfg.Teams[teams.team] then teamColor(teams.team) else WHITE)
 	else
-		scoreLabel.Text = t("ui.battle.hud.score.label", { n = model:myScore() }) .. (if s.scoreLimit then " / " .. s.scoreLimit else "")
-		teamLabel.Text = ""
+		put(scoreLabel, "Text", t("ui.battle.hud.score.label", { n = model:myScore() }) .. (if s.scoreLimit then " / " .. s.scoreLimit else ""))
+		put(teamLabel, "Text", "")
 	end
 	local timeLeft = if s.roundEndsAt then math.max(0, math.floor(s.roundEndsAt - now)) else nil
 	local roundText = if s.rounds > 1 then t("ui.battle.hud.round.label", { n = s.round, total = s.rounds }) else ""
 	if timeLeft then
 		roundText ..= (if roundText ~= "" then "  ·  " else "") .. string.format("%d:%02d", timeLeft // 60, timeLeft % 60)
 	end
-	roundLabel.Text = roundText
+	put(roundLabel, "Text", roundText)
 
 	-- zone qui rétrécit : avertissement si le joueur est dehors
 	local outside = false
@@ -643,11 +647,11 @@ RunService.RenderStepped:Connect(function()
 			outside = d > s.ring.radius
 		end
 	end
-	zoneLabel.Text = if outside then t("ui.battle.hud.ring_out.label") else zonesText(s.zones)
-	zoneLabel.TextColor3 = if outside then DANGER else WHITE
+	put(zoneLabel, "Text", if outside then t("ui.battle.hud.ring_out.label") else zonesText(s.zones))
+	put(zoneLabel, "TextColor3", if outside then DANGER else WHITE)
 
 	-- élimination
-	deadLabel.Text = if model.dead then t("ui.battle.hud.eliminated.label", { s = math.ceil(model:respawnIn(now)) }) else ""
+	put(deadLabel, "Text", if model.dead then t("ui.battle.hud.eliminated.label", { s = math.ceil(model:respawnIn(now)) }) else "")
 
 	-- bannière
 	local b = model.banner
@@ -662,7 +666,7 @@ RunService.RenderStepped:Connect(function()
 		elseif b.kind == "recovered" then
 			txt = t("ui.battle.hud.recovered.label")
 		end
-		banner.Text = txt
+		put(banner, "Text", txt)
 		-- score en manches sous le titre : lisible d'un coup d'œil à la fin de chaque manche
 		local sub = ""
 		if b.kind == "round_end" and b.wins then
@@ -674,10 +678,35 @@ RunService.RenderStepped:Connect(function()
 			end
 			sub = t("ui.battle.hud.round_wins.label", { mine = mine, other = other })
 		end
-		bannerSub.Text = sub
+		put(bannerSub, "Text", sub)
 	else
-		banner.Text = ""
-		bannerSub.Text = ""
+		put(banner, "Text", "")
+		put(bannerSub, "Text", "")
+	end
+end
+
+local TEXT_PERIOD = 1 / PerfBudget.Hud.textHz
+local textAcc = TEXT_PERIOD
+local lastFeedRevision = -1
+RunService.RenderStepped:Connect(function(dt)
+	local now = serverNow()
+	model:expire(now)
+	if gui.Enabled ~= model.inMatch then -- aussi coupé ailleurs (fin de match) : jamais comparé à une valeur mémorisée
+		gui.Enabled = model.inMatch
+	end
+	if not model.inMatch then
+		textAcc = TEXT_PERIOD -- textes à jour dès la première image du match suivant
+		return
+	end
+	local s = model.status
+	if not s then
+		return
+	end
+
+	textAcc += dt
+	if textAcc >= TEXT_PERIOD then
+		textAcc = math.min(textAcc - TEXT_PERIOD, TEXT_PERIOD)
+		refreshTexts(s, now)
 	end
 
 	-- flèche de provenance du dernier coup reçu

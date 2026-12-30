@@ -79,9 +79,9 @@ local saveUs = bench("sauvegarde (copie + UpdateAsync simulé)", PLAYERS * 10, f
 end)
 
 local perfDef = Defs.Definitions[Defs.Names.ClientPerfReport]
-local validUs = bench("Validator.checkArgs (4 arguments)", 100000, function()
+local validUs = bench("Validator.checkArgs (7 arguments)", 100000, function()
 	for _ = 1, 100000 do
-		Validator.checkArgs(perfDef.args, { 60, 80, 900, 3 }, 4)
+		Validator.checkArgs(perfDef.args, { 60, 41, 80, 900, 3, 2, true }, 7)
 	end
 end)
 

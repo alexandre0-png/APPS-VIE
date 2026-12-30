@@ -277,4 +277,7 @@ Contexte : le jeu a été exécuté en entier dans un émulateur de Roblox sous 
 - [ ] Remontée « Les Écureuils » (téléski près du village) : invite « Monter », trajet, arrivée en haut ; aucune ligne `[Lifts]` en alerte ; le joueur n'est pas renvoyé en bas.
 - [ ] Descente d'une piste verte, 30 s : le joueur reste posé sur la neige (ne traverse pas le sol, ne flotte pas), aucun retour au départ non demandé, aucune ligne `[AntiExploit]`.
 - [ ] Performance (non mesurable par l'émulateur) : relever `fpsClients p50` et `mémoire` sur la ligne `[Perf]` après 2 minutes. Référence du premier test : 14 fps p50, 3,2 à 3,4 Go.
+- [ ] Téléphone (ou émulation d'appareil de Studio), place du village, réglage 2 puis 1 : tourner la caméra et marcher vers un chalet éloigné. Attendu : volets, menuiseries et bancs apparaissent vers 100 studs sans gêner, aucun trou dans une façade, sapins de la place sans branche trouée. Réglage 3 : tout est là à toute distance.
+- [ ] Deux joueurs habillés, l'un en réglage 2 : à plus de 90 studs l'autre garde corps, casque et skis ; en approchant, sac et bâtons reviennent.
+- [ ] Console serveur après 2 minutes : ligne `[Perf] clients | tactile q2 : fps …, p10 …`. Relever p10 et la mémoire du téléphone.
 - [x] Talus de bord de piste : levé par `tests/glisse_talus.luau` (18 pistes, 144 passages en travers, aucun sous la neige).

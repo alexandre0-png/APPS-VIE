@@ -3,6 +3,7 @@
 -- Properties > Attributes > ajouter PerfDebug de type bool, coché ; ou ligne de commande Studio). Toutes les 10 s : une ligne [PerfSys] par système
 -- (pièces, MeshParts, triangles ESTIMÉS, lumières, émetteurs, particules estimées, temps par image, éléments créés) + une ligne `_total`
 -- (mémoire Lua / totale / graphique, fps moyenne, p10, p50, p90, qualité de base et limite automatique). Format : Shared/PerfKit.formatLine.
+-- Une pièce masquée (Transparency ou LocalTransparencyModifier à 1) ne compte ni en pièces ni en triangles.
 -- Les triangles viennent de Config/PerfBudget.Tris (comptés dans les FBX), ce ne sont PAS des mesures du moteur. NON TESTÉ DANS STUDIO.
 -- MESURE GUIDÉE (même attribut) : 60 s après l'activation, ombres du soleil, porteurs, forêt, bâtiments et post-effets sont coupés tour à tour
 -- pendant 8 s puis remis en état ; une ligne `[PerfSys] essai=…` par élément puis un résumé trié. Rester immobile : il suffit de copier l'Output.
@@ -25,6 +26,7 @@ local SYSTEMS = { -- système -> dossier du Workspace
 	marks = "MarksLocal",
 	lifts = "Lifts", -- gares, câbles et porteurs locaux (Lifts/LiftVisuals)
 	pylons = "PylonsLocal",
+	plantings = "PlantingsLocal",
 	npc = "NpcSkiersLocal",
 	pedestrians = "PedestriansLocal",
 	avalanche = "AvalancheLocal",
@@ -62,7 +64,7 @@ local function countLights(root: Instance, row: { [string]: number })
 				row.emitters = (row.emitters or 0) + 1
 				row.particles = (row.particles or 0) + d.Rate * d.Lifetime.Max -- vivantes estimées en régime établi
 			end
-		elseif d:IsA("BasePart") then
+		elseif d:IsA("BasePart") and PerfKit.drawn(d) then
 			row.parts = (row.parts or 0) + 1
 			if d:IsA("MeshPart") then
 				row.meshes = (row.meshes or 0) + 1
@@ -119,14 +121,14 @@ local function report()
 		if d:IsA("Model") and d:GetAttribute("SwappedFrom") ~= nil then
 			village.tris += unitTris(d)
 			for _, p in ipairs(d:GetDescendants()) do
-				if p:IsA("BasePart") then
+				if p:IsA("BasePart") and PerfKit.drawn(p) then
 					village.parts += 1
 					if p:IsA("MeshPart") then
 						village.meshes += 1
 					end
 				end
 			end
-		elseif d:IsA("BasePart") then
+		elseif d:IsA("BasePart") and PerfKit.drawn(d) then
 			world.parts += 1
 			if d:IsA("MeshPart") then
 				world.meshes += 1

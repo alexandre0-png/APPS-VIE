@@ -32,6 +32,29 @@ PerfBudget.ForestTime = {
 	idle = { share = 0.05, min = 0.5, max = 1.5 },
 	refresh = { share = 0.05, min = 0.5, max = 2 },
 }
+-- Qualités 1 et 2 : plafonds plus bas (PerfKit.forestTime), l'image d'un téléphone lent est déjà longue. La descente à 100 studs/s reste servie :
+-- `lune run tools/perf_forest_estimate.luau` et tests/perf_mobile.luau comparent le travail à fournir au temps alloué.
+PerfBudget.ForestTimeLow = { maxQuality = 2, fill = 10, build = 4 }
+
+-- Sapins plantés du village (World/PlantingVisuals) : détail complet en qualités 3 et 4, seuils de la forêt (Forest / ForestSoft) en dessous.
+PerfBudget.Plantings = { fullFromQuality = 3 }
+
+-- Détails de façade et mobilier (tag DecorDetail posé par DecorSwap, World/DetailClient) : masqués localement au-delà de `beyond` studs du
+-- bâtiment, retour à `beyond - band`, seulement jusqu'à la qualité de décor `maxQuality`. Aucun élément solide ni interactif.
+PerfBudget.Details = { beyond = 120, band = 20, maxQuality = 2, intervalSec = 0.5 }
+
+-- Petites pièces d'équipement des AUTRES joueurs (World/RemoteGearClient), mêmes règles. Casque, skis et corps restent toujours affichés.
+PerfBudget.RemoteGear = { beyond = 90, band = 10, maxQuality = 2, intervalSec = 0.5 }
+
+-- Figurants articulés : la pose (clips + chaîne d'os) est recalculée 1 image sur N ; la position avance à chaque image.
+PerfBudget.DollPoseEvery = { 2, 2, 1, 1 }
+
+-- Textes d'écran réécrits à cette cadence (flèches, boussole et effets restent à chaque image). chronoFrameFrom : à partir de cette qualité, les
+-- chronos au centième défilent à chaque image.
+PerfBudget.Hud = { textHz = 10, chronoFrameFrom = 3 }
+
+-- Rapport de performance (PerfReporter -> Analytics) : période et longueur d'un échantillon de fps.
+PerfBudget.Report = { intervalSec = 30, sampleSec = 0.5 }
 
 -- Piquets locaux (PoleClient) : pièces vivantes maximales par qualité (limites / bords de piste). Le rayon de lecture de la signalisation
 -- reste >= 180 studs partout (signalisation visible à 150 studs).
@@ -181,6 +204,32 @@ PerfBudget.Tris = {
 	Equip_Ski = 1080,
 	Equip_Snowboard = 1732,
 }
+-- Triangles des pièces masquables de chaque bâtiment (DecorFit.isDetail) : retirés du compte quand World/DetailClient les masque. Vérifié par
+-- tests/perf_mobile.luau contre les FBX. Le mobilier (DecorFit.FURNITURE) est masqué en entier.
+PerfBudget.DetailTris = {
+	Boutique_A = 1126,
+	Boutique_B = 1204,
+	Chalet_A = 1934,
+	Chalet_B = 1214,
+	Chalet_C = 2722,
+	Ecole_Ski = 1182,
+	Garderie = 1664,
+	Gare_Remontee = 948,
+	Gare_Telecabine_Haute = 878,
+	Gondola_StationBottom = 274,
+	Gondola_StationTop = 224,
+	Hotel_A = 2662,
+	Hotel_B = 2062,
+	Lodge_VIP = 1202,
+	Mazot_A = 784,
+	Mazot_B = 784,
+	Office_Pistes = 810,
+	Refuge_Sommet = 458,
+	Remisage_Dameuses = 1714,
+	Restaurant_Terrasse = 630,
+	Salon_VIP = 2160,
+	Shop_Rental = 1174,
+} :: { [string]: number }
 PerfBudget.DefaultTris = { mesh = 1500, mesh_lod1 = 500, mesh_lod2 = 250, part = 12 } -- 12 = un pavé
 
 -- Remontées locales (Lifts/LiftVisuals, Lifts/PylonVisuals), distances en studs depuis la caméra. lod1 : cabine et pylône en variante _LOD1
@@ -219,6 +268,8 @@ PerfBudget.Auto = {
 	holdMaxSec = 600,
 	manualGraceSec = 60, -- le joueur vient de choisir sa qualité : aucune baisse automatique pendant ce temps
 	minQuality = 1,
+	-- appareil très lent : réglage du joueur <= maxBase et médiane < medianFps sur windowSec -> décor 1 et qualité 1 d'un coup (sinon 3 crans, 30 s)
+	direct = { maxBase = 2, medianFps = 16 },
 	-- fin du chargement : terrain prêt, écran de chargement fermé, plus aucun modèle depuis modelsCalmSec ; attente totale bornée à maxWaitSec
 	gate = { modelsCalmSec = 2, maxWaitSec = 200 },
 }
