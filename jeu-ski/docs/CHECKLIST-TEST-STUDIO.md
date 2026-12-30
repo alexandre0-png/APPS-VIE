@@ -1,6 +1,6 @@
 # Checklist unique du premier test dans Roblox Studio
 
-Ski & Snow Battle, branche `claude/ski-jeu3`, place `build/SkiSnowBattle_34fc065.rbxl` (ou plus récente). Le monde a été construit sur un vrai serveur Roblox (`docs/EXECUTION-REELLE.md` §0), mais **ni l'image, ni la fluidité, ni la glisse n'ont été vues** : chaque case se coche sur le résultat réellement observé.
+Ski & Snow Battle, branche `claude/ski-jeu3`, place `build/SkiSnowBattle_9186a5f.rbxl` (ou plus récente). Le monde a été construit sur un vrai serveur Roblox (`docs/EXECUTION-REELLE.md` §0), mais **ni l'image, ni la fluidité, ni la glisse n'ont été vues** : chaque case se coche sur le résultat réellement observé.
 Cette liste remplace les checklists Studio de `CHECKLIST-PLAYTEST-COMPETITIONS.md`, `UI-KIT.md`, `GLISSE.md`, `BOUTIQUE.md`, `AMBIANCE-STUDIO.md`, `PLAN-STATION.md` (§8, §11), `PERF.md`, `VERIFICATION.md`, `INTERFACES.md` et `RESSENTI_GLISSE.md`. Pour le détail visuel des 6 ambiances, voir le tableau de `AMBIANCE-STUDIO.md`.
 
 En cas d'échec, noter : section et numéro de la case, appareil émulé, langue, texte exact de l'erreur rouge (Output ou F9), et prendre une capture.
@@ -18,6 +18,14 @@ Les règles du jeu (achats, sauvegarde, saison, courses, bataille, freestyle, re
 - [ ] T8. **Mesure guidée** : Workspace > Attributes > `PerfDebug` (booléen) coché, qualité par défaut, rester immobile au village 2 min 15 s, fenêtre au premier plan. Copier toutes les lignes `[PerfSys]` : elles classent ce qui coûte le plus. Les 14 images/s du premier test avaient été relevées sur la piste d'essai, sans village : elles ne servent pas de référence.
 - [ ] T9. Test > Appareil, téléphone en paysage 800×360 puis portrait 390×844 : nom et distance lisibles à côté de la flèche, « Recommencer » et « À pied » hors du bouton Saut, aucun texte coupé dans les 10 écrans du menu.
 - [ ] T10. **Animations : premier passage réel sur un avatar R15** (avant, elles ne pouvaient pas s'appliquer). Emotes, virages, saut et chute vus de l'extérieur : genoux pliés, bras et bâtons actifs, aucun membre plié à l'envers, retour normal à la marche.
+
+**Ajouts du 2026-12-30, à regarder pendant le même test :**
+- [ ] Village : congères le long des pavés, franchissables à pied ; lampadaires, bancs et bonshommes de neige posés dans la neige, sans jour dessous.
+- [ ] Patinoire : bandes de bois autour de la glace, entrée par le tapis noir côté école de ski, on ne reste jamais coincé dedans.
+- [ ] Mur des Bosses : bosses en quinconce visibles, petits sauts de l'une à l'autre à vive allure, côté lisse pour les éviter. Si ça secoue trop : `roughness` dans `Config/Tracks/NoireBosses.luau` (2,8 → 2,2).
+- [ ] Paramètres > réduire les mouvements, puis Mur des Bosses : la caméra est plus calme qu'en mode normal.
+- [ ] Téléphone couché, nouveau profil : la carte du tutoriel est au-dessus des boutons de glisse, textes lisibles, Menu et Chausser accessibles.
+- [ ] Refuge du Sommet entier hors de la neige ; drapeaux des arènes sur mât d'acier.
 
 **Ajouts du 2026-12-29 (réalisme), à regarder pendant le même test :**
 - [ ] Sapins de près : aiguilles découpées, aucun rectangle visible autour des rameaux, pas de scintillement en reculant.

@@ -183,6 +183,13 @@ mêmes boîtes (seuls Tree_Pine_A_LOD1/_LOD2 changent : ils prennent enfin la ta
   `gen_model_parts.py` et `gen_decor_real.py`, reporter les triangles dans `Config/PerfBudget.Tris`.
 - **Non vu dans Roblox** : bord des aiguilles (découpe franche ou fondue), tenue de l'alpha dans les mipmaps au loin, coût réel des pixels transparents sur mobile.
 
+## 8quater. Neige travaillée par l'homme (2026-12-30)
+- **Congères** (`Shared/SnowPiles`) : 114 bourrelets de déneigement sculptés dans le terrain, 0,5 à 2,6 studs, jamais devant une porte. Aucun triangle de décor.
+- **Champ de bosses** (`TrackKit.mogulOffset`) : bosses en quinconce, 26 × 16 studs, 2,1 à 2,4 studs du creux au sommet sur le vrai terrain.
+- **Patinoire** (`VillageKit.rink`) : bandes de bois, main courante, plinthe, montants d'acier.
+- **Mobilier** : posé sur ce qui le porte vraiment ; 0,5 stud de vide auparavant sur la neige.
+- **Panneaux de limite** : un tous les 300 studs en alternance ; les piquets marquent déjà le bord.
+
 ## 9. Limites connues
 
 - Murs de neige de l'arène : le pavé de collision reste OPAQUE à l'intérieur des segments, qui l'enveloppent. La caméra par défaut de Roblox ignore les pièces
